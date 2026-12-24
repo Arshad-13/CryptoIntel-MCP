@@ -80,7 +80,11 @@ class BacktestReport(BaseModel):
     venue: str
     interval: str
     strategy: str
-    start: datetime
+    candles_used: int = Field(description="All candles in the test, training included")
+    history_start: datetime
+    training_candles: int = Field(description="The first 40%, used only to choose the first parameters. Not scored")
+    tested_candles: int = Field(description="The remaining 60%, which every result below except in_sample_best covers")
+    start: datetime = Field(description="Start of the tested part")
     end: datetime
     cost_per_side_bps: float
     out_of_sample: Performance = Field(description="The result that matters: parameters chosen on earlier data only")
@@ -119,7 +123,9 @@ def _grid(options: dict[str, list[int]]) -> list[dict[str, int]]:
     return [c for c in combos if c.get("fast", 0) < c.get("slow", 1)]
 
 
-def backtest(data: Candles, strategy: str, fee_bps: float = 10, slippage_bps: float = 2) -> BacktestReport:
+def backtest(
+    data: Candles, strategy: str, fee_bps: float = 10, slippage_bps: float = 2, requested: int | None = None
+) -> BacktestReport:
     if strategy not in STRATEGIES:
         raise InvalidInput(f"Unknown strategy. Use one of: {', '.join(STRATEGIES)}.")
     if not (0 <= fee_bps <= 1000 and 0 <= slippage_bps <= 1000):
@@ -153,11 +159,18 @@ def backtest(data: Candles, strategy: str, fee_bps: float = 10, slippage_bps: fl
     always = np.ones(n + 2)
     hold = performance(on(always, first, n), always[first:n], seconds)
     best = max((performance(on(p, 0, first), p[:first], seconds) for _, p in candidates), key=lambda x: x.sharpe)
+    split = f"Of {len(rows)} candles, the first {first} only choose parameters; results cover the other {len(rows) - first}."
+    short = (
+        [f"{data.venue} returned {len(rows)} of the {requested} requested candles."]
+        if len(rows) < (requested or 0)
+        else []
+    )
     return BacktestReport(
+        candles_used=len(rows), history_start=rows[0].open_time, training_candles=first, tested_candles=len(rows) - first,
         pair=data.pair, venue=data.venue, interval=data.interval, strategy=strategy, start=rows[first].open_time,
         end=rows[-1].open_time, cost_per_side_bps=fee_bps + slippage_bps, out_of_sample=out, buy_and_hold=hold,
         in_sample_best=best, folds=folds, verdict=_verdict(out, hold),
-        caveats=[*data.notes, "Past results do not predict future results.",
+        caveats=[split, *short, *data.notes, "Past results do not predict future results.",
                  "One market period is one sample; try other periods, pairs and intervals before trusting it."],
     )  # fmt: skip
 

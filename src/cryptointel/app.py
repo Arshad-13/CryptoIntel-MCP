@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 
 from .alerts import AlertCenter
 from .analytics.signals import Analyst
-from .config import Settings
+from .config import Settings, adopt_legacy_data
 from .providers.exchanges import MarketData
 from .providers.http import Http
 from .providers.reference import Reference
@@ -24,6 +24,7 @@ VALUATION_SECONDS = 300
 class App:
     def __init__(self, settings: Settings | None = None, http: Http | None = None):
         self.settings = settings or Settings()
+        adopt_legacy_data(self.settings)
         self.http = http or Http()
         self.storage = Storage(self.settings.database_path)
         self.market = MarketData(self.http, self.settings.venues)

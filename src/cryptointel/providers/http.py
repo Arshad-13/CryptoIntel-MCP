@@ -1,6 +1,7 @@
 """One shared HTTP client with certificate handling, pacing, caching and careful retries."""
 
 import asyncio
+import json
 import ssl
 import time
 from collections import defaultdict
@@ -17,6 +18,7 @@ from ..models import utcnow
 ATTEMPTS = 3
 MAX_BACKOFF = 8.0
 CACHE_LIMIT = 512
+HEAD_LIMIT = 1_000_000  # bytes
 # Minimum seconds between requests to a host. Hosts not listed are not paced.
 PACING = {"api.coingecko.com": 1.0, "api.etherscan.io": 5.0, "api.kraken.com": 0.2,
           "api.exchange.coinbase.com": 0.12}  # fmt: skip
@@ -55,14 +57,47 @@ class Http:
             return hit[2], hit[1]
 
         data = await self._fetch(url, params, headers)
-        fetched_at = utcnow()
+        return data, self._remember(key, ttl, data)
+
+    async def get_json_head(self, url: str, before: str, *, ttl: float = 0) -> dict[str, Any]:
+        """
+        Return the fields of a JSON object that come before the key `before`, then hang up.
+
+        For APIs that put megabytes of history after the few fields we need.
+        """
+        key = (url, before)
+        if ttl and (hit := self._cache.get(key)) and hit[0] > time.monotonic():
+            return hit[2]
+        host, marker, head = httpx.URL(url).host, f'"{before}":'.encode(), b""
+        try:
+            async with self._client.stream("GET", url) as response:
+                if not response.is_success:
+                    raise HttpStatusError(host, response.status_code, None)
+                async for chunk in response.aiter_bytes():
+                    head += chunk
+                    if marker in head:
+                        head = head.partition(marker)[0].rstrip().removesuffix(b",") + b"}"
+                        break
+                    if len(head) > HEAD_LIMIT:
+                        raise ProviderError(f"{host} sent an unexpected format")
+        except httpx.TransportError as exc:
+            raise ProviderError(f"{host} could not be reached ({type(exc).__name__})") from None
+        try:
+            data = json.loads(head)
+        except ValueError:
+            raise ProviderError(f"{host} sent an unexpected format") from None
+        self._remember(key, ttl, data)
+        return data
+
+    def _remember(self, key: tuple, ttl: float, data: Any) -> datetime:
+        now, fetched_at = time.monotonic(), utcnow()
         if ttl:
             if len(self._cache) >= CACHE_LIMIT:
                 self._cache = {k: v for k, v in self._cache.items() if v[0] > now}
                 while len(self._cache) >= CACHE_LIMIT:
                     self._cache.pop(next(iter(self._cache)))
-            self._cache[key] = (time.monotonic() + ttl, fetched_at, data)
-        return data, fetched_at
+            self._cache[key] = (now + ttl, fetched_at, data)
+        return fetched_at
 
     async def post_json(self, url: str, body: Mapping[str, Any]) -> None:
         """Send once, without retries: a repeated webhook call would notify twice."""

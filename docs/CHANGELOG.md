@@ -2,6 +2,27 @@
 
 All notable changes to the Market Intelligence MCP Server project.
 
+## [2.1.0] - 2026-12-24
+
+### Fixed
+- On Windows, the dashboard showed a separate, empty account when Claude Desktop came from the Microsoft Store. Data now
+  lives in `%USERPROFILE%\.cryptointel`; an existing account is copied there on the first start.
+- `auto_paper_trade` always claimed the same risk. It now states the loss for the actual position.
+- `stop_watching` said a stream had stopped although an anomaly alert restarted it. It now names the alert.
+- `trend` said "mixed" whenever price crossed the 20 EMA. It now follows the order of the averages only, and
+  `price_vs_ema_20_pct` shows bounces and pullbacks.
+- `defi_protocol` downloaded up to 30 MB and often timed out. It now reads only the first few kilobytes, and still returns the
+  total, with a note, if the list of chains does not arrive.
+- An oversized order names the one limit that applies and the amount that would be allowed.
+
+### Changed
+- `book_imbalance` is now called `top_5_weighted_imbalance`, which is what it always measured.
+
+### Added
+- `backtest_strategy` reports how many candles were used, and how many of them only chose parameters.
+- `depth_imbalance`, which can be recalculated from the reported depths.
+- Notes when a venue does not publish a field, or when its last trade is outside the current quotes.
+
 ## [2.0.0] - 2026-12-24
 
 A rewrite. The 1.x server could not start on a fresh install, and several of its tools returned wrong results.

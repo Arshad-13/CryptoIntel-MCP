@@ -67,13 +67,14 @@ def score(tech: TechnicalReport, book: BookMetrics, derivatives: Derivatives | N
           sentiment: Sentiment | None) -> list[Factor]:  # fmt: skip
     gap = (tech.ema_20 - tech.ema_50) / tech.atr_14 if tech.atr_14 else 0.0
     factors = [
-        Factor(name="trend", weight=0.35, score=_clip(gap), reason=f"{tech.trend} trend on {tech.interval} candles"),
+        Factor(name="trend", weight=0.35, score=_clip(gap), reason=f"EMA 20 is {abs(gap):.1f} ATR {'above' if gap >= 0 else 'below'} EMA 50 on {tech.interval} candles; "
+                      f"trend across all averages: {tech.trend}"),
         Factor(name="momentum", weight=0.25, score=_clip(tech.macd_histogram / tech.atr_14 * 4) if tech.atr_14 else 0,
                reason=f"MACD histogram {tech.macd_histogram:+.4g}"),
         Factor(name="stretch", weight=0.15, score=_clip((50 - tech.rsi_14) / 20) if abs(tech.rsi_14 - 50) > 20 else 0,
                reason=f"RSI {tech.rsi_14:.0f}; beyond 30 or 70 counts against the move"),
-        Factor(name="order_book", weight=0.05, score=_clip(book.book_imbalance),
-               reason=f"Imbalance {book.book_imbalance:+.2f}; fades within seconds, so it weighs little"),
+        Factor(name="order_book", weight=0.05, score=_clip(book.top_5_weighted_imbalance),
+               reason=f"Weighted imbalance of the top 5 levels {book.top_5_weighted_imbalance:+.2f}; fades within seconds, so it weighs little"),
     ]  # fmt: skip
     if derivatives:
         rate = derivatives.funding_rate_avg_pct

@@ -41,7 +41,7 @@ All settings are optional. Set them under `env` in your client's configuration, 
 | `CRYPTOINTEL_ETHERSCAN_API_KEY` | none | Raises Etherscan's rate limit; without it, gas prices sometimes fail |
 | `CRYPTOINTEL_ENABLE_DEEPLOB` | `false` | Turns on the experimental model. Needs the `ml` extra |
 
-The data folder is `%LOCALAPPDATA%\cryptointel` on Windows, `~/Library/Application Support/cryptointel` on macOS and
+The data folder is `%USERPROFILE%\.cryptointel` on Windows, `~/Library/Application Support/cryptointel` on macOS and
 `~/.local/share/cryptointel` on Linux. Delete it to remove everything the server has stored.
 
 ## Troubleshooting

@@ -1,5 +1,6 @@
 """Market-wide context: CoinGecko, Fear & Greed, DefiLlama, Etherscan and Binance futures."""
 
+import asyncio
 from datetime import UTC, datetime
 from typing import Any
 
@@ -64,7 +65,10 @@ class ProtocolTvl(BaseModel):
     name: str
     category: str | None
     tvl_usd: float
-    chains: list[str]
+    chains: list[str] = Field(
+        description="Largest first for protocols with several versions, otherwise unordered. Empty if DefiLlama is slow; see notes"
+    )
+    notes: list[str] = Field(default_factory=list)
 
 
 class GasPrice(BaseModel):
@@ -92,6 +96,7 @@ class Derivatives(BaseModel):
 class Reference:
     GECKO = "https://api.coingecko.com/api/v3"
     LLAMA = "https://api.llama.fi"
+    BREAKDOWN_SECONDS = 10
     FUTURES = "https://fapi.binance.com"
 
     def __init__(self, http: Http, settings: Settings):
@@ -160,16 +165,22 @@ class Reference:
         if not slug.replace("-", "").replace(".", "").isalnum():
             raise InvalidInput(f"'{slug}' is not a DefiLlama protocol name.")
         try:
-            d, _ = await self.http.get_json(f"{self.LLAMA}/protocol/{slug}", ttl=600)
+            total, _ = await self.http.get_json(f"{self.LLAMA}/tvl/{slug}", ttl=600)
         except HttpStatusError as exc:
             if exc.status in (400, 404):
                 raise NotListed(f"DefiLlama does not know the protocol '{slug}'.") from None
             raise
-        # Skip entries such as 'borrowed' and 'Ethereum-staking', which are not part of headline TVL.
-        # The 'chains' list cannot be used for this: it is empty for multi-version protocols such as Aave.
-        chains = {k: v for k, v in d["currentChainTvls"].items() if k.rsplit("-", 1)[-1] not in _NOT_TVL}
-        return ProtocolTvl(name=d["name"], category=d.get("category"), tvl_usd=sum(chains.values()),
-                           chains=sorted(chains, key=lambda c: -chains[c])[:10])  # fmt: skip
+        try:
+            async with asyncio.timeout(self.BREAKDOWN_SECONDS):
+                d = await self.http.get_json_head(f"{self.LLAMA}/protocol/{slug}", before="chainTvls", ttl=600)
+        except (ProviderError, TimeoutError):
+            note = "DefiLlama did not deliver the list of chains in time; the total is current. Try again later."
+            return ProtocolTvl(name=slug, category=None, tvl_usd=total, chains=[], notes=[note])
+        # Protocols with several versions list amounts per chain, mixed with entries such as 'borrowed' and
+        # 'Ethereum-staking' that are not part of TVL. Single protocols only name their chains.
+        amounts = {k: v for k, v in d.get("currentChainTvls", {}).items() if k.rsplit("-", 1)[-1] not in _NOT_TVL}
+        chains = sorted(amounts, key=lambda c: -amounts[c]) or d.get("chains", [])
+        return ProtocolTvl(name=d["name"], category=d.get("category"), tvl_usd=total, chains=chains)
 
     async def gas(self) -> GasPrice:
         params: dict[str, Any] = {"chainid": 1, "module": "gastracker", "action": "gasoracle"}

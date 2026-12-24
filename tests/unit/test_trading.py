@@ -115,7 +115,7 @@ async def test_invalid_side_and_quote(desk):
 
 async def test_risk_limits(desk):
     broker, market = desk
-    for symbol, amount, message in [("BTC", 26_000, "above the"), ("USDC", 100, "stablecoin")]:
+    for symbol, amount, message in [("BTC", 26_000, "At most"), ("USDC", 100, "stablecoin")]:
         with pytest.raises(OrderRejected, match=message):
             await broker.order(symbol, "buy", usd_amount=amount)
     await broker.order("BTC", "buy", usd_amount=20_000)

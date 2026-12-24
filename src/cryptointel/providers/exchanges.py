@@ -209,7 +209,17 @@ class MarketData:
         self._down_until: dict[str, float] = {}
 
     async def ticker(self, pair: Pair, venue: str | None = None) -> Ticker:
-        return await self._first(venue, lambda ex: ex.ticker(pair), pair)
+        ticker = await self._first(venue, lambda ex: ex.ticker(pair), pair)
+        missing = [
+            k for k in ("change_24h_pct", "high_24h", "low_24h", "volume_24h_base") if getattr(ticker, k) is None
+        ]
+        if missing:
+            ticker.notes.append(f"{ticker.venue} does not publish: {', '.join(missing)}.")
+        # Venues report the last trade that happened, which in a quiet market can predate the current quotes
+        if not ticker.bid * 0.9999 <= ticker.last <= ticker.ask * 1.0001:
+            ticker.notes.append("The last trade is outside the current bid and ask, so it is probably out of date. "
+                                "Use the bid and ask instead.")  # fmt: skip
+        return ticker
 
     async def book(self, pair: Pair, limit: int = 20, venue: str | None = None) -> Book:
         if not 1 <= limit <= 5000:

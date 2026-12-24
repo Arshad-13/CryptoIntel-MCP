@@ -77,6 +77,15 @@ class AlertCenter:
             self.storage.db.execute("SELECT * FROM alert_rules WHERE id = ?", (cursor.lastrowid,)).fetchone()
         )
 
+    async def stop_stream(self, pair: Pair) -> None:
+        """Stop a stream, unless an anomaly alert would only start it again."""
+        self.streams.get(pair)
+        needed = [r.id for r in self.rules() if r.condition == "anomaly" and r.pair == str(pair)]
+        if needed:
+            names = ", ".join(f"alert {i}" for i in needed)
+            raise InvalidInput(f"{names} needs the {pair} stream. Delete it first with delete_alert.")
+        await self.streams.stop(pair)
+
     def rules(self, active_only: bool = True) -> list[AlertRule]:
         where = "WHERE active" if active_only else ""
         return [self._rule(r) for r in self.storage.db.execute(f"SELECT * FROM alert_rules {where} ORDER BY id")]
