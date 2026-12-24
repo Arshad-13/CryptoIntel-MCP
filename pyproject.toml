@@ -54,6 +54,7 @@ src = ["src"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "ASYNC"]
+ignore = ["E501"] # the formatter handles line length
 
 [tool.mypy]
 packages = ["cryptointel"]
