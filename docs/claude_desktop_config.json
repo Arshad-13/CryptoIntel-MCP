@@ -1,10 +1,8 @@
 {
-    "mcpServers": {
-        "market-intelligence": {
-            "command": "python",
-            "args": [
-                "s:\\Market-MCP\\Market-MCP-Test\\market_server.py"
-            ]
-        }
+  "mcpServers": {
+    "cryptointel": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/Arshad-13/CryptoIntel-MCP", "cryptointel-mcp"]
     }
+  }
 }

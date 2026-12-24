@@ -90,7 +90,16 @@ def render() -> None:
 
         def table(rows: list[dict], empty: str) -> None:
             if rows:
-                st.dataframe(pd.DataFrame(rows), hide_index=True)
+                frame = pd.DataFrame(rows).rename(
+                    columns=lambda c: (
+                        c.replace("_", " ")
+                        .capitalize()
+                        .replace(" usd", " (USD)")
+                        .replace("pnl", "P&L")
+                        .replace(" pct", " (%)")
+                    )
+                )
+                st.dataframe(frame, hide_index=True)
             else:
                 st.caption(empty)
 

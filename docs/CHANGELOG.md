@@ -2,6 +2,66 @@
 
 All notable changes to the Market Intelligence MCP Server project.
 
+## [2.0.0] - Unreleased
+
+A rewrite. The 1.x server could not start on a fresh install, and several of its tools returned wrong results.
+
+### Changed
+- Install and run with `uvx`; the entry point is `cryptointel-mcp`, not `market_server.py`.
+- Tools fetch their own data from a symbol instead of taking pasted order books. All tools are new or renamed; see `API.md`.
+- Paper orders fill against the live order book. A caller can set a limit, but no longer the fill price.
+- The paper account is stored on disk and starts with $100,000. Positions from 1.x were only in memory and do not carry over.
+- `DeepLOB-Lite`, which was a formula, is now called a heuristic. The real model is included but off by default.
+
+### Added
+- Technical analysis, market scan, derivatives, venue comparison, walk-forward backtests, signal track record, portfolio risk.
+- Alerts that are actually checked, on price, 24 h move, funding and anomalies.
+- Kraken and Coinbase for all exchange data, with explicit fallback.
+- CI on Windows and Linux, a daily check of the external APIs, and generated tool documentation.
+
+### Fixed
+- Orders with negative size or an invalid side were filled, and could create money.
+- Risk limits were never applied, and the daily loss was never recorded.
+- Realized P&L counted open positions as losses.
+- Order book streams were always empty and could not be stopped.
+- Anomaly detection reported a spread shock on every market it was shown.
+- Certificate errors on computers where antivirus software inspects HTTPS.
+
+## [1.27.0] - 2026-01-25 - PUBLIC RELEASE
+
+### Added - Autonomous Trading & Capital Management
+- **Autonomous Trade Execution**: `autonomous_trade(symbol, sentiment, position_size)`
+  - One-command market analysis + execution
+  - Multi-agent pipeline (Research, Risk, Execution)
+  - Confidence threshold (70%) before execution
+  - Full audit trail with analysis breakdown
+- **Capital Management Tools**: 4 new MCP tools
+  - `get_balance()`: Current balance with P&L summary
+  - `reset_balance()`: Reset to $1M, clear positions
+  - `set_balance(amount)`: Set custom starting capital
+  - `get_pnl_report()`: Comprehensive profit/loss analysis
+
+### Changed - Production Ready
+- **Direct HTTP APIs**: Complete CCXT removal
+  - Faster initialization (no market loading)
+  - More reliable (fewer dependencies)
+  - Works in all environments
+- **Comprehensive Documentation**: 1,500+ lines
+  - Professional README with badges
+  - Installation, API, Architecture guides
+  - Dashboard usage documentation
+  - Contributing guidelines
+
+### Fixed
+- Async event loop error in autonomous_trade
+- Dashboard ticker fetch error (removed CCXT dependency)
+- MCP server print statements breaking JSON-RPC
+
+### Security
+- Paper trading only (safe for testing)
+- Risk limits enforced
+- No real money integration
+
 ## [1.26.0] - 2026-01-25
 
 ### Added - Phase 16: WebSocket Streaming

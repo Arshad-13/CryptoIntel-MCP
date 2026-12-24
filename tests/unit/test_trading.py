@@ -90,6 +90,12 @@ async def test_limit_price_and_thin_books(desk):
     assert r.status == "partially_filled" and r.filled_quantity == 2 and "cancelled" in r.notes[0]
 
 
+async def test_limit_prices_of_tiny_coins_are_not_rounded(desk):
+    broker, market = desk
+    market.prices["PEPE"], market.depth = 1.5e-8, 1
+    assert (await broker.order("PEPE", "buy", quantity=1, limit_price=1.51e-8)).status == "filled"
+
+
 @pytest.mark.parametrize("kwargs", [
     {"quantity": -1}, {"quantity": 0}, {"quantity": float("nan")}, {"quantity": float("inf")}, {"quantity": 1e-12},
     {"usd_amount": -5}, {"quantity": 1, "usd_amount": 1}, {}, {"quantity": 1, "limit_price": -1},

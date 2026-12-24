@@ -90,7 +90,9 @@ class Broker:
             raise InvalidInput("Side must be 'buy' or 'sell'.")
         if (quantity is None) == (usd_amount is None):
             raise InvalidInput("Give either quantity or usd_amount, not both.")
-        limit = None if limit_price is None else to_quantity(limit_price)
+        limit = None if limit_price is None else Decimal(str(limit_price))  # not rounded: some coins trade below 1e-8
+        if limit is not None and not (limit.is_finite() and limit > 0):
+            raise InvalidInput("limit_price must be a positive number.")
         amount = to_quantity(quantity if quantity is not None else usd_amount or 0)
         pair = parse_pair(symbol, self.settings.default_quote)
         if pair.quote not in DOLLAR_QUOTES:
