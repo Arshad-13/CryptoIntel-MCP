@@ -17,7 +17,6 @@ from dataclasses import dataclass
 import websockets
 from websockets.exceptions import ConnectionClosed
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
@@ -28,10 +27,12 @@ class StreamSubscription:
     symbol: str
     exchange: str
     stream_type: str  # 'orderbook' or 'ticker'
-    websocket: Optional[websockets.WebSocketClientProtocol]
+    websocket: Optional[Any]
     is_connected: bool
     reconnect_attempts: int
     last_message_time: Optional[datetime]
+    latest: Optional[Dict[str, Any]] = None
+    task: Optional[asyncio.Task] = None
 
 
 class WebSocketManager:
@@ -71,6 +72,8 @@ class WebSocketManager:
         # Convert symbol format: BTC/USDT -> btcusdt
         binance_symbol = symbol.replace('/', '').lower()
         stream_id = f"binance_{binance_symbol}_orderbook"
+        if stream_id in self.subscriptions:
+            return stream_id
         
         # Binance WebSocket URL
         ws_url = f"wss://stream.binance.com:9443/ws/{binance_symbol}@depth{depth}"
@@ -91,7 +94,7 @@ class WebSocketManager:
         self.callbacks[stream_id] = callback
         
         # Start connection task
-        asyncio.create_task(self._maintain_connection(stream_id, ws_url))
+        subscription.task = asyncio.create_task(self._maintain_connection(stream_id, ws_url))
         
         logger.info(f"Subscribed to Binance orderbook: {symbol} (stream_id: {stream_id})")
         return stream_id
@@ -113,6 +116,8 @@ class WebSocketManager:
         """
         binance_symbol = symbol.replace('/', '').lower()
         stream_id = f"binance_{binance_symbol}_ticker"
+        if stream_id in self.subscriptions:
+            return stream_id
         
         ws_url = f"wss://stream.binance.com:9443/ws/{binance_symbol}@ticker"
         
@@ -130,7 +135,7 @@ class WebSocketManager:
         self.subscriptions[stream_id] = subscription
         self.callbacks[stream_id] = callback
         
-        asyncio.create_task(self._maintain_connection(stream_id, ws_url))
+        subscription.task = asyncio.create_task(self._maintain_connection(stream_id, ws_url))
         
         logger.info(f"Subscribed to Binance ticker: {symbol} (stream_id: {stream_id})")
         return stream_id
@@ -164,6 +169,7 @@ class WebSocketManager:
                             
                             # Update last message time
                             subscription.last_message_time = datetime.now()
+                            subscription.latest = normalized
                             
                             # Call callback
                             if stream_id in self.callbacks:
@@ -173,6 +179,10 @@ class WebSocketManager:
                             logger.error(f"JSON decode error in {stream_id}: {e}")
                         except Exception as e:
                             logger.error(f"Callback error in {stream_id}: {e}")
+                    
+                    # The server closed the connection normally (Binance does this every 24h)
+                    subscription.is_connected = False
+                    await asyncio.sleep(1)
                             
             except ConnectionClosed:
                 subscription.is_connected = False
@@ -212,15 +222,14 @@ class WebSocketManager:
         """
         if subscription.exchange == "binance":
             if subscription.stream_type == "orderbook":
-                # Binance depth update format
+                # Partial book depth stream: a full top-N snapshot in every message
                 return {
                     "type": "orderbook",
                     "symbol": subscription.symbol,
                     "exchange": "binance",
-                    "bids": [[float(p), float(q)] for p, q in data.get("b", [])],
-                    "asks": [[float(p), float(q)] for p, q in data.get("a", [])],
-                    "timestamp": data.get("E", int(datetime.now().timestamp() * 1000)),
-                    "raw": data
+                    "bids": [[float(p), float(q)] for p, q in data.get("bids", [])],
+                    "asks": [[float(p), float(q)] for p, q in data.get("asks", [])],
+                    "timestamp": int(datetime.now().timestamp() * 1000)
                 }
             elif subscription.stream_type == "ticker":
                 # Binance ticker format
@@ -256,10 +265,12 @@ class WebSocketManager:
             logger.warning(f"Stream {stream_id} not found")
             return
         
-        if subscription.websocket and subscription.is_connected:
-            await subscription.websocket.close()
-        
         del self.subscriptions[stream_id]
+        if subscription.task:
+            # Cancelling leaves the connection's context manager, which closes the socket
+            subscription.task.cancel()
+            await asyncio.gather(subscription.task, return_exceptions=True)
+        subscription.is_connected = False
         if stream_id in self.callbacks:
             del self.callbacks[stream_id]
         

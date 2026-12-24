@@ -61,14 +61,15 @@ CRYPTO_API_KEY=your_coingecko_api_key
 
 ### Claude Desktop Integration
 
-1. **Copy configuration:**
-   ```bash
-   cp docs/claude_desktop_config.json %APPDATA%\Claude\claude_desktop_config.json
-   ```
+1. In Claude Desktop, open **Settings > Developer > Edit Config**.
 
-2. **Edit paths** in the config file to match your installation
+2. **Add** the `market-intelligence` entry from `docs/claude_desktop_config.json` inside your
+   existing `mcpServers` section. Do not replace the whole file: that would remove your other servers.
 
-3. **Restart Claude Desktop**
+3. **Update the paths** to match your installation. Use the full path to the Python inside your
+   virtual environment as `command`.
+
+4. **Restart Claude Desktop**
 
 ---
 

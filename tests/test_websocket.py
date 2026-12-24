@@ -6,7 +6,6 @@ Tests the WebSocket Manager and streaming tools without requiring live connectio
 
 import sys
 import os
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest
 import asyncio
@@ -97,13 +96,11 @@ def test_message_normalization_binance_orderbook():
         last_message_time=None
     )
     
-    # Binance depth update message
+    # Partial book depth message, as sent by the live @depth20 stream
     raw_message = {
-        "e": "depthUpdate",
-        "E": 1234567890,
-        "s": "BTCUSDT",
-        "b": [["50000.00", "0.1"], ["49999.00", "0.2"]],
-        "a": [["50100.00", "0.15"], ["50101.00", "0.25"]]
+        "lastUpdateId": 1234567890,
+        "bids": [["50000.00", "0.1"], ["49999.00", "0.2"]],
+        "asks": [["50100.00", "0.15"], ["50101.00", "0.25"]]
     }
     
     normalized = manager._normalize_message(raw_message, subscription)
@@ -277,28 +274,3 @@ def test_streaming_tools_get_active_streams():
         assert result_dict["total_count"] == 1
         assert "stream1" in result_dict["active_streams"]
         print("✅ Streaming tools get active streams: PASS")
-
-
-if __name__ == "__main__":
-    """Run tests without pytest"""
-    print("\\n" + "="*60)
-    print("Phase 16: WebSocket Streaming Tests")
-    print("="*60 + "\\n")
-    
-    # Sync tests
-    test_stream_subscription_dataclass()
-    test_websocket_manager_initialization()
-    test_message_normalization_binance_orderbook()
-    test_message_normalization_binance_ticker()
-    test_get_active_streams()
-    test_get_stream_status()
-    test_streaming_tools_get_active_streams()
-    
-    # Async tests (run with asyncio)
-    asyncio.run(test_stream_subscription_lifecycle())
-    asyncio.run(test_streaming_tools_subscribe())
-    asyncio.run(test_streaming_tools_unsubscribe())
-    
-    print("\\n" + "="*60)
-    print("✅ All Phase 16 Tests Passed!")
-    print("="*60)

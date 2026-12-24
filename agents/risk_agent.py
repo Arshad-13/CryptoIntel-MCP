@@ -22,23 +22,25 @@ class RiskAgent(BaseAgent):
         self.max_position_pct = 0.10  # Max 10% of capital in one asset
         self.volatility_threshold = 0.05  # 5% vol = high risk
     
-    def think(self, context: AgentContext) -> AgentDecision:
+    async def think(self, context: AgentContext) -> AgentDecision:
         """
         Analyze portfolio risk based on context.
         """
-        # Check if we have enough data
-        if context.available_capital <= 0:
-            return AgentDecision(
-                agent_name=self.name,
-                action=AgentAction.HOLD,
-                confidence=0.9,
-                rationale="No capital available for trading",
-                metadata={"risk_level": "BLOCKED"}
-            )
-        
-        # Calculate position concentration
+        # Calculate position concentration as a share of cash plus this position
         position_value = context.current_position * (context.price or 0)
-        concentration = position_value / context.available_capital if context.available_capital > 0 else 0
+        equity = context.available_capital + position_value
+        concentration = position_value / equity if equity > 0 else 0
+        
+        # Hard blocks: no new buying, whatever the score. Exits stay allowed.
+        buy_blocks = []
+        if not context.price:
+            buy_blocks.append("No price data")
+        if context.available_capital <= 0:
+            buy_blocks.append("No capital available for trading")
+        if concentration >= self.max_position_pct:
+            buy_blocks.append(f"Position already {concentration:.1%} of equity (max {self.max_position_pct:.0%})")
+        if risk_engine.is_halted():
+            buy_blocks.append("Daily loss limit reached")
         
         # Assess risk level
         risk_factors = []
@@ -58,20 +60,12 @@ class RiskAgent(BaseAgent):
                 risk_factors.append(f"Extreme Greed ({context.sentiment_score})")
                 risk_score += 0.2
                 
-        # Use core risk engine for pre-trade checks
-        if context.price and context.current_position > 0:
-            allowed, reason = risk_engine.check_order(
-                context.symbol.split('/')[0],  # Extract base asset
-                "SELL",
-                context.current_position,
-                context.price
-            )
-            if not allowed:
-                risk_factors.append(f"RiskEngine: {reason}")
-                risk_score += 0.3
-        
         # Determine action based on risk
-        if risk_score > 0.5:
+        if buy_blocks:
+            action = AgentAction.ALERT
+            rationale = f"New buys blocked: {'; '.join(buy_blocks)}"
+            confidence = 1.0
+        elif risk_score > 0.5:
             action = AgentAction.ALERT
             rationale = f"HIGH RISK: {'; '.join(risk_factors)}"
             confidence = 0.8
@@ -92,12 +86,14 @@ class RiskAgent(BaseAgent):
             metadata={
                 "risk_score": round(risk_score, 2),
                 "risk_factors": risk_factors,
+                "buy_blocked": bool(buy_blocks) or risk_score > 0.5,
+                "buy_blocks": buy_blocks,
                 "concentration": round(concentration, 4),
-                "max_suggested_position": self.max_position_pct * context.available_capital
+                "max_suggested_position": round(self.max_position_pct * equity, 2)
             }
         )
     
-    def act(self, decision: AgentDecision, context: AgentContext) -> AgentContext:
+    async def act(self, decision: AgentDecision, context: AgentContext) -> AgentContext:
         """
         Update context with risk assessment.
         """

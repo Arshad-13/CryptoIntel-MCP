@@ -8,13 +8,7 @@ import os
 import json
 from unittest.mock import MagicMock
 
-# Add project root to path
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# Mock mcp module
-sys.modules["mcp"] = MagicMock()
-sys.modules["mcp.server"] = MagicMock()
-sys.modules["mcp.server.fastmcp"] = MagicMock()
 
 class MockFastMCP:
     def __init__(self):
@@ -26,12 +20,7 @@ class MockFastMCP:
             return func
         return decorator
 
-sys.modules["mcp.server.fastmcp"].FastMCP = MockFastMCP
 
-# Mock ccxt to prevent ImportError from tools/__init__.py
-mock_ccxt = MagicMock()
-sys.modules["ccxt"] = mock_ccxt
-sys.modules["ccxt.async_support"] = mock_ccxt
 
 from tools.portfolio_tools import register_portfolio_tools
 
@@ -86,7 +75,3 @@ def test_portfolio_tools():
     assert res_whale['estimated_slippage_pct'] > 1.0
     assert res_whale['warning_level'] != "Safe"
     print("Slippage Simulation: PASS")
-
-if __name__ == "__main__":
-    test_portfolio_tools()
-    print("\nAll Phase 9 Tests Passed!")

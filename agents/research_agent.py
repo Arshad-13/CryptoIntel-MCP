@@ -11,7 +11,6 @@ Focuses on:
 from .base_agent import BaseAgent, AgentContext, AgentDecision, AgentAction
 from tools.exchange_tools import fetch_ticker, fetch_orderbook
 from tools.strategy_tools import get_trading_signal
-import asyncio
 import json
 
 
@@ -23,26 +22,13 @@ class ResearchAgent(BaseAgent):
     def __init__(self):
         super().__init__("ResearchAgent")
     
-    def _run_async(self, coro):
-        """Helper to run async functions."""
-        try:
-            loop = asyncio.get_event_loop()
-            if loop.is_running():
-                # If already in async context, create task
-                import concurrent.futures
-                with concurrent.futures.ThreadPoolExecutor() as pool:
-                    return pool.submit(asyncio.run, coro).result()
-            return loop.run_until_complete(coro)
-        except RuntimeError:
-            return asyncio.run(coro)
-    
-    def think(self, context: AgentContext) -> AgentDecision:
+    async def think(self, context: AgentContext) -> AgentDecision:
         """
         Fetch data and run analysis.
         """
         try:
             # 1. Fetch ticker data
-            ticker_json = self._run_async(fetch_ticker(context.symbol))
+            ticker_json = await fetch_ticker(context.symbol)
             ticker = json.loads(ticker_json)
             
             if "error" in ticker:
@@ -57,7 +43,7 @@ class ResearchAgent(BaseAgent):
             context.price = ticker.get("last_price")
             
             # 2. Fetch orderbook
-            ob_json = self._run_async(fetch_orderbook(context.symbol))
+            ob_json = await fetch_orderbook(context.symbol)
             ob = json.loads(ob_json)
             
             if "error" not in ob:
@@ -70,7 +56,7 @@ class ResearchAgent(BaseAgent):
                     context.symbol,
                     context.bids,
                     context.asks,
-                    context.sentiment_score or 50.0
+                    50.0 if context.sentiment_score is None else context.sentiment_score
                 )
                 signal = json.loads(signal_json)
                 
@@ -123,7 +109,7 @@ class ResearchAgent(BaseAgent):
         lines = [
             f"## Research Report: {ticker.get('symbol', 'N/A')}",
             f"**Price:** ${ticker.get('last_price', 0):,.2f}",
-            f"**24h Change:** {ticker.get('percentage_change', 0):.2f}%",
+            f"**24h Change:** {ticker.get('price_change_percent_24h', 0):.2f}%",
             "",
             "### ML Analysis",
             f"- **Signal:** {signal.get('action', 'N/A')}",
@@ -136,7 +122,7 @@ class ResearchAgent(BaseAgent):
         ]
         return "\n".join(lines)
     
-    def act(self, decision: AgentDecision, context: AgentContext) -> AgentContext:
+    async def act(self, decision: AgentDecision, context: AgentContext) -> AgentContext:
         """
         Update context with research findings.
         """

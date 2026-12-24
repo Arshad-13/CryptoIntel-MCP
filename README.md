@@ -44,16 +44,17 @@ pip install -r requirements.txt
 
 ### Claude Desktop Integration
 
-1. **Copy configuration** to Claude Desktop:
-   ```bash
-   cp docs/claude_desktop_config.json %APPDATA%\Claude\claude_desktop_config.json
-   ```
+1. In Claude Desktop, open **Settings > Developer > Edit Config**.
 
-2. **Update paths** in the config file to match your installation
+2. **Add** the `market-intelligence` entry from `docs/claude_desktop_config.json` inside your
+   existing `mcpServers` section. Do not replace the whole file: that would remove your other servers.
 
-3. **Restart Claude Desktop**
+3. **Update the paths** to match your installation. Use the full path to the Python inside your
+   virtual environment as `command`.
 
-4. **Test:**
+4. **Restart Claude Desktop**
+
+5. **Test:**
    ```
    "Fetch orderbook for BTC/USDT"
    "Run analysis pipeline for ETH/USDT with sentiment 0.7"

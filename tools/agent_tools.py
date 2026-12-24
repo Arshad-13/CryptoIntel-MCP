@@ -5,8 +5,10 @@ Exposes the agent orchestration capabilities via MCP tools.
 """
 
 import json
-from typing import Optional
+from datetime import datetime
 from mcp.server.fastmcp import FastMCP
+
+from tools.trading_tools import execute_order
 
 # NOTE: Lazy import to avoid circular dependency
 # from agents.manager_agent import manager
@@ -14,7 +16,7 @@ from mcp.server.fastmcp import FastMCP
 
 # --- Shared Tools ---
 
-def run_analysis_pipeline(symbol: str, sentiment_score: float = 50.0) -> str:
+async def run_analysis_pipeline(symbol: str, sentiment_score: float = 50.0) -> str:
     """
     Run the full multi-agent analysis pipeline for a symbol.
     
@@ -32,7 +34,7 @@ def run_analysis_pipeline(symbol: str, sentiment_score: float = 50.0) -> str:
         JSON with final decision, sub-agent decisions, and research report.
     """
     from agents.manager_agent import manager  # Lazy import
-    result = manager.run_pipeline(symbol, sentiment_score)
+    result = await manager.run_pipeline(symbol, sentiment_score)
     return json.dumps(result, default=str)
 
 
@@ -96,66 +98,52 @@ def set_auto_execute(enabled: bool) -> str:
     })
 
 
-async def auto_trade(symbol: str, sentiment_score: float = 0.5, position_size: float = 0.01) -> str:
+MIN_CONFIDENCE = 0.7
+MAX_POSITION_FRACTION = 0.10
+
+
+async def auto_trade(symbol: str, sentiment_score: float = 50.0, position_size: float = 0.01) -> str:
     """
-    Autonomous trading: Analyze market and execute trade automatically.
-    
-    Combines multi-agent analysis with automatic execution.
-    Only executes if confidence >= 70%.
+    Analyze the market and, if the agents agree with enough confidence, place a PAPER trade.
     
     Args:
         symbol: Trading pair (e.g., 'BTC/USDT')
-        sentiment_score: Market sentiment -1 to 1 (default: 0.5 neutral)
-        position_size: Position size as fraction of balance (default: 0.01 = 1%)
+        sentiment_score: Fear & Greed index, 0 (extreme fear) to 100 (extreme greed). 50 is neutral.
+        position_size: Share of account equity to buy with (0.01 = 1%, maximum 0.10).
+            Sells close the whole position.
     
     Returns:
         JSON with analysis + execution results
     """
-    from agents.manager_agent import ManagerAgent
-    from tools.trading_tools import execute_order
-    from datetime import datetime
+    from agents.manager_agent import ManagerAgent  # Lazy import
+    
+    if not 0 <= sentiment_score <= 100:
+        return json.dumps({"error": "sentiment_score must be between 0 and 100", "symbol": symbol})
+    if not 0 < position_size <= MAX_POSITION_FRACTION:
+        return json.dumps({"error": f"position_size must be above 0 and at most {MAX_POSITION_FRACTION}", "symbol": symbol})
     
     try:
-        # Run full analysis
         manager = ManagerAgent()
-        analysis = await manager.run_pipeline(symbol, sentiment_score)
+        analysis = await manager.run_pipeline(symbol, sentiment_score, position_size)
+        decision = analysis["final_decision"]
+        plan = next(d for d in decision["metadata"]["sub_decisions"] if d["agent"] == "ExecutionAgent")
         
-        final_decision = analysis.get("final_decision")
-        confidence = analysis.get("confidence", 0)
-        
-        # Execute if confidence high enough
-        execution_result = None
-        if confidence >= 0.7:
-            if final_decision == "BUY":
-                # Get current price from analysis
-                current_price = analysis.get("agents", {}).get("research", {}).get("current_price", 0)
-                if current_price > 0:
-                    execution_result = execute_order(symbol, "buy", position_size, current_price)
-                else:
-                    execution_result = json.dumps({"status": "error", "reason": "No price data"})
-            elif final_decision == "SELL":
-                current_price = analysis.get("agents", {}).get("research", {}).get("current_price", 0)
-                if current_price > 0:
-                    execution_result = execute_order(symbol, "sell", position_size, current_price)
-                else:
-                    execution_result = json.dumps({"status": "error", "reason": "No price data"})
-            else:
-                execution_result = json.dumps({"status": "skipped", "reason": "Decision is HOLD"})
+        if decision["action"] not in ("BUY", "SELL"):
+            execution = {"status": "SKIPPED", "reason": f"Decision is {decision['action']}"}
+        elif decision["confidence"] < MIN_CONFIDENCE or plan["action"] != decision["action"]:
+            execution = {"status": "SKIPPED", "reason": "Confidence too low or agents disagree",
+                         "confidence": decision["confidence"], "threshold": MIN_CONFIDENCE}
         else:
-            execution_result = json.dumps({
-                "status": "skipped",
-                "reason": "Confidence too low",
-                "confidence": confidence,
-                "threshold": 0.7
-            })
+            execution = json.loads(await execute_order(
+                symbol, plan["action"], plan["metadata"]["quantity"]))
         
         return json.dumps({
             "symbol": symbol,
+            "mode": "PAPER",
             "analysis": analysis,
-            "execution": json.loads(execution_result) if isinstance(execution_result, str) else execution_result,
-            "autonomous_mode": True,
+            "execution": execution,
             "timestamp": datetime.now().isoformat()
-        })
+        }, default=str)
         
     except Exception as e:
         return json.dumps({

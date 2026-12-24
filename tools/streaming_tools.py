@@ -5,6 +5,7 @@ MCP tools for real-time market data streaming via WebSocket connections.
 """
 
 import json
+from datetime import datetime
 from mcp.server.fastmcp import FastMCP
 
 
@@ -29,11 +30,15 @@ async def subscribe_stream(
     from core.websocket_manager import ws_manager
     
     try:
-        # Simple callback that stores latest data
-        latest_data = {}
+        if exchange != "binance":
+            return json.dumps({
+                "error": f"Streaming is not supported for exchange: {exchange}",
+                "supported_exchanges": ["binance"]
+            })
         
+        # The manager keeps the latest message; get_stream_data reads it
         def callback(data):
-            latest_data.update(data)
+            pass
         
         if stream_type == "orderbook":
             stream_id = await ws_manager.subscribe_binance_orderbook(symbol, callback)
@@ -105,7 +110,7 @@ def get_active_streams() -> str:
         return json.dumps({
             "active_streams": streams,
             "total_count": len(streams),
-            "timestamp": json.dumps(None)  # Will be replaced with current time
+            "timestamp": datetime.now().isoformat()
         })
         
     except Exception as e:
@@ -142,6 +147,21 @@ def get_stream_status(stream_id: str) -> str:
             "error": f"Failed to get stream status: {str(e)}",
             "stream_id": stream_id
         })
+
+
+def read_stream(stream_id: str) -> str:
+    """Return the most recent message received on a stream."""
+    from core.websocket_manager import ws_manager
+    
+    subscription = ws_manager.subscriptions.get(stream_id)
+    if subscription is None:
+        return json.dumps({"error": f"Stream not found: {stream_id}"})
+    if subscription.latest is None:
+        return json.dumps({"stream_id": stream_id, "status": "waiting",
+                           "connected": subscription.is_connected, "data": None})
+    age = (datetime.now() - subscription.last_message_time).total_seconds()
+    return json.dumps({"stream_id": stream_id, "status": "ok", "connected": subscription.is_connected,
+                       "age_seconds": round(age, 3), "data": subscription.latest})
 
 
 # MCP Tool Registration
@@ -197,3 +217,13 @@ def register_streaming_tools(mcp: FastMCP):
             stream_id: Stream identifier
         """
         return get_stream_status(stream_id)
+    
+    @mcp.tool()
+    def get_stream_data(stream_id: str) -> str:
+        """
+        Read the latest order book or ticker received on a stream, with its age in seconds.
+        
+        Args:
+            stream_id: Stream identifier returned from subscribe
+        """
+        return read_stream(stream_id)

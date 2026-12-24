@@ -13,6 +13,8 @@ import httpx
 from cachetools import TTLCache
 from mcp.server.fastmcp import FastMCP
 
+from core.http_client import http_client
+
 # Cache for API responses
 _sentiment_cache: TTLCache = TTLCache(maxsize=10, ttl=3600)  # 1 hour TTL for F&G
 
@@ -42,7 +44,7 @@ def register_sentiment_tools(mcp: FastMCP) -> None:
         params = {"limit": "1", "format": "json"}
         
         try:
-            async with httpx.AsyncClient() as client:
+            async with http_client() as client:
                 response = await client.get(url, params=params, timeout=10.0)
                 response.raise_for_status()
                 data = response.json()

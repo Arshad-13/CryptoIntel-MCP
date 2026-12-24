@@ -10,15 +10,8 @@ import json
 from datetime import datetime
 from unittest.mock import MagicMock
 
-# Add project root to path
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# Mock mcp module before importing tools
-sys.modules["mcp"] = MagicMock()
-sys.modules["mcp.server"] = MagicMock()
-sys.modules["mcp.server.fastmcp"] = MagicMock()
 
-# Mock FastMCP class
 class MockFastMCP:
     def __init__(self):
         self.tools = {}
@@ -29,7 +22,6 @@ class MockFastMCP:
             return func
         return decorator
 
-sys.modules["mcp.server.fastmcp"].FastMCP = MockFastMCP
 
 from core.analytics import MicrostructureAnalyzer, OrderBook
 from core.anomaly_detection import AnomalyDetector, AnomalyType
@@ -145,10 +137,3 @@ async def test_mcp_tools():
     assert result["metrics"]["mid_price"] == 100.05
     
     print("MCP Tools: PASS")
-
-if __name__ == "__main__":
-    test_core_analytics()
-    test_anomaly_detection()
-    test_data_validation()
-    asyncio.run(test_mcp_tools())
-    print("\nAll Phase 1 & 2 Tests Passed!")

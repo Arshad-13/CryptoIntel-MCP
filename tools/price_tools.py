@@ -6,15 +6,15 @@ MCP tools for fetching and analyzing cryptocurrency prices.
 
 import os
 import json
-from typing import Optional
-from datetime import datetime, timedelta
-from functools import lru_cache
+from datetime import datetime
 
 import httpx
 from cachetools import TTLCache
-from tenacity import retry, stop_after_attempt, wait_exponential
+from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from mcp.server.fastmcp import FastMCP
+
+from core.http_client import http_client
 
 
 # API Configuration
@@ -34,13 +34,22 @@ def _get_headers() -> dict:
     return headers
 
 
+def _is_transient(error: BaseException) -> bool:
+    """Retry network failures, rate limits and server errors, but not bad requests."""
+    if isinstance(error, httpx.HTTPStatusError):
+        return error.response.status_code == 429 or error.response.status_code >= 500
+    return isinstance(error, httpx.TransportError)
+
+
 @retry(
+    retry=retry_if_exception(_is_transient),
+    reraise=True,
     stop=stop_after_attempt(3),
     wait=wait_exponential(multiplier=1, min=1, max=10)
 )
 async def _fetch_with_retry(url: str, params: dict) -> dict:
     """Fetch data with retry logic for rate limits."""
-    async with httpx.AsyncClient() as client:
+    async with http_client() as client:
         response = await client.get(url, params=params, headers=_get_headers(), timeout=10.0)
         response.raise_for_status()
         return response.json()
@@ -75,13 +84,11 @@ def register_price_tools(mcp: FastMCP) -> None:
         Returns:
             JSON string with price data and market metrics
         """
-        cache_key = f"{asset_id}_{vs_currencies}"
+        cache_key = (asset_id, vs_currencies, include_market_cap, include_24h_vol, include_24h_change)
         
         # Check cache first
         if cache_key in _price_cache:
-            cached = _price_cache[cache_key]
-            cached["cached"] = True
-            return json.dumps(cached)
+            return json.dumps({**_price_cache[cache_key], "cached": True})
         
         url = f"{COINGECKO_BASE_URL}/simple/price"
         params = {
@@ -94,12 +101,15 @@ def register_price_tools(mcp: FastMCP) -> None:
         
         try:
             data = await _fetch_with_retry(url, params)
+            if not data:
+                return json.dumps({"error": f"Unknown asset '{asset_id}'",
+                                   "details": "Use a CoinGecko ID such as 'bitcoin', not a ticker symbol"})
             data["cached"] = False
             data["timestamp"] = datetime.now().isoformat()
             _price_cache[cache_key] = data
             return json.dumps(data)
         except httpx.HTTPError as e:
-            return f'{{"error": "Failed to fetch price", "details": "{str(e)}"}}'
+            return json.dumps({"error": "Failed to fetch price", "details": str(e)})
     
     @mcp.tool()
     async def get_coin_details(asset_id: str) -> str:
@@ -161,7 +171,7 @@ def register_price_tools(mcp: FastMCP) -> None:
             return json.dumps(result)
             
         except httpx.HTTPError as e:
-            return f'{{"error": "Failed to fetch coin details", "details": "{str(e)}"}}'
+            return json.dumps({"error": "Failed to fetch coin details", "details": str(e)})
     
     @mcp.tool()
     async def get_historical_prices(
@@ -182,12 +192,17 @@ def register_price_tools(mcp: FastMCP) -> None:
         Returns:
             JSON string with historical prices, market caps, and volumes
         """
+        if not 1 <= days <= 365:
+            return json.dumps({"error": "days must be between 1 and 365"})
+        
         url = f"{COINGECKO_BASE_URL}/coins/{asset_id}/market_chart"
         params = {
             "vs_currency": vs_currency,
-            "days": min(days, 365),
-            "interval": interval if days <= 90 else "daily"
+            "days": days
         }
+        # CoinGecko picks hourly points by itself for 2-90 days; asking for them needs a paid plan
+        if interval == "daily" or days > 90:
+            params["interval"] = "daily"
         
         try:
             data = await _fetch_with_retry(url, params)
@@ -216,10 +231,10 @@ def register_price_tools(mcp: FastMCP) -> None:
                 "timestamp": datetime.now().isoformat()
             }
             
-            return str(result)
+            return json.dumps(result)
             
         except httpx.HTTPError as e:
-            return f'{{"error": "Failed to fetch historical data", "details": "{str(e)}"}}'
+            return json.dumps({"error": "Failed to fetch historical data", "details": str(e)})
     
     @mcp.tool()
     async def get_trending_coins() -> str:
@@ -255,7 +270,7 @@ def register_price_tools(mcp: FastMCP) -> None:
             })
             
         except httpx.HTTPError as e:
-            return f'{{"error": "Failed to fetch trending coins", "details": "{str(e)}"}}'
+            return json.dumps({"error": "Failed to fetch trending coins", "details": str(e)})
     
     @mcp.tool()
     async def get_global_market_data() -> str:
@@ -284,7 +299,7 @@ def register_price_tools(mcp: FastMCP) -> None:
                 "timestamp": datetime.now().isoformat()
             }
             
-            return str(result)
+            return json.dumps(result)
             
         except httpx.HTTPError as e:
-            return f'{{"error": "Failed to fetch global market data", "details": "{str(e)}"}}'
+            return json.dumps({"error": "Failed to fetch global market data", "details": str(e)})

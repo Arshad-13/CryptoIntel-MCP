@@ -14,6 +14,9 @@ from .base_agent import BaseAgent, AgentContext, AgentDecision, AgentAction
 from .research_agent import ResearchAgent
 from .risk_agent import RiskAgent
 from .execution_agent import ExecutionAgent
+from core.risk_engine import base_asset
+from tools.trading_tools import get_positions
+import json
 
 
 class ManagerAgent(BaseAgent):
@@ -32,23 +35,25 @@ class ManagerAgent(BaseAgent):
         # Pipeline configuration
         self.auto_execute = False  # If True, execution agent will trade
     
-    def think(self, context: AgentContext) -> AgentDecision:
+    async def think(self, context: AgentContext) -> AgentDecision:
         """
         Run the full analysis pipeline and aggregate results.
         """
         decisions: List[AgentDecision] = []
         
-        # Stage 1: Research
-        context = self.research_agent.run(context)
-        decisions.append(self.research_agent.think(context))
+        # Load the portfolio first so every agent sees real capital and positions
+        portfolio = json.loads(get_positions())
+        context.available_capital = portfolio["balance_usd"]
+        context.current_position = portfolio["positions"].get(base_asset(context.symbol), 0.0)
         
-        # Stage 2: Risk Assessment
-        context = self.risk_agent.run(context)
-        decisions.append(self.risk_agent.think(context))
+        # Research, then risk. Each agent thinks once.
+        for agent in (self.research_agent, self.risk_agent):
+            decision = await agent.think(context)
+            context = await agent.act(decision, context)
+            decisions.append(decision)
         
-        # Stage 3: Execution Planning (but not executing yet)
-        exec_decision = self.execution_agent.think(context)
-        decisions.append(exec_decision)
+        # Execution planning (but not executing yet)
+        decisions.append(await self.execution_agent.think(context))
         
         # Aggregate decisions
         return self._aggregate_decisions(decisions, context)
@@ -57,11 +62,10 @@ class ManagerAgent(BaseAgent):
         """
         Combine multiple agent decisions into a final recommendation.
         """
-        # Voting weights by agent
+        # Research and execution vote. Risk does not vote: it can only veto buying.
         weights = {
-            "ResearchAgent": 0.4,
-            "RiskAgent": 0.3,
-            "ExecutionAgent": 0.3
+            "ResearchAgent": 0.5,
+            "ExecutionAgent": 0.5
         }
         
         # Collect votes
@@ -74,7 +78,7 @@ class ManagerAgent(BaseAgent):
         }
         
         for decision in decisions:
-            weight = weights.get(decision.agent_name, 0.2)
+            weight = weights.get(decision.agent_name, 0.0)
             action_scores[decision.action] += decision.confidence * weight
         
         # Find winning action
@@ -87,9 +91,11 @@ class ManagerAgent(BaseAgent):
         
         # Check for veto conditions
         risk_decision = next((d for d in decisions if d.agent_name == "RiskAgent"), None)
-        if risk_decision and risk_decision.action == AgentAction.ALERT:
+        if best_action == AgentAction.BUY and (
+            risk_decision is None or risk_decision.action == AgentAction.ALERT
+        ):
             best_action = AgentAction.HOLD
-            combined_rationale = f"RISK VETO: {risk_decision.rationale}"
+            combined_rationale = f"RISK VETO: {risk_decision.rationale if risk_decision else 'no risk assessment'}"
         
         return AgentDecision(
             agent_name=self.name,
@@ -103,7 +109,7 @@ class ManagerAgent(BaseAgent):
             }
         )
     
-    def act(self, decision: AgentDecision, context: AgentContext) -> AgentContext:
+    async def act(self, decision: AgentDecision, context: AgentContext) -> AgentContext:
         """
         Optionally execute the trade if auto_execute is enabled.
         """
@@ -115,7 +121,7 @@ class ManagerAgent(BaseAgent):
                 None
             )
             if exec_decision:
-                context = self.execution_agent.act(
+                context = await self.execution_agent.act(
                     AgentDecision(
                         agent_name="ExecutionAgent",
                         action=AgentAction[exec_decision["action"]],
@@ -134,13 +140,15 @@ class ManagerAgent(BaseAgent):
         
         return context
     
-    def run_pipeline(self, symbol: str, sentiment_score: float = 50.0) -> Dict[str, Any]:
+    async def run_pipeline(self, symbol: str, sentiment_score: float = 50.0,
+                           position_fraction: float = 0.05) -> Dict[str, Any]:
         """
         Convenience method to run the full pipeline from scratch.
         
         Args:
             symbol: Trading pair (e.g., "BTC/USDT")
             sentiment_score: Fear & Greed index (0-100)
+            position_fraction: Share of equity to put into a new buy
             
         Returns:
             Dict with final decision and all sub-decisions.
@@ -148,19 +156,21 @@ class ManagerAgent(BaseAgent):
         # Create fresh context
         context = AgentContext(
             symbol=symbol,
-            sentiment_score=sentiment_score
+            sentiment_score=sentiment_score,
+            position_fraction=position_fraction
         )
         
         # Run think -> act
-        decision = self.think(context)
-        context = self.act(decision, context)
+        decision = await self.think(context)
+        context = await self.act(decision, context)
         
         return {
             "final_decision": decision.to_dict(),
             "context_messages": context.messages,
             "research_report": context.research_report,
             "risk_assessment": context.risk_assessment,
-            "ml_prediction": context.ml_prediction
+            "ml_prediction": context.ml_prediction,
+            "execution": context.execution_result
         }
 
 

@@ -8,13 +8,7 @@ import os
 import json
 from unittest.mock import MagicMock, AsyncMock, patch
 
-# Add project root to path
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# Mock mcp module
-sys.modules["mcp"] = MagicMock()
-sys.modules["mcp.server"] = MagicMock()
-sys.modules["mcp.server.fastmcp"] = MagicMock()
 
 class MockFastMCP:
     def __init__(self):
@@ -26,12 +20,7 @@ class MockFastMCP:
             return func
         return decorator
 
-sys.modules["mcp.server.fastmcp"].FastMCP = MockFastMCP
 
-# Mock ccxt to prevent ImportError from tools/__init__.py
-mock_ccxt = MagicMock()
-sys.modules["ccxt"] = mock_ccxt
-sys.modules["ccxt.async_support"] = mock_ccxt
 
 from tools.ml_tools import register_ml_tools
 
@@ -47,7 +36,7 @@ def test_ml_tools():
     # helper to run with fresh state
     def predict_fresh(bids, asks):
         # Patch the global analyzer in the tool module to reset state
-        with patch("tools.ml_tools._analyzer", new=MicrostructureAnalyzer()):
+        with patch("tools.ml_tools._model.analyzer", new=MicrostructureAnalyzer()):
             return predict(bids, asks)
 
     # 1. Bullish Scenario
@@ -104,7 +93,3 @@ def test_ml_tools():
     # Just checking it runs and returns valid JSON
     assert "regime" in res_vol
     print("Volatility Analysis: PASS")
-
-if __name__ == "__main__":
-    test_ml_tools()
-    print("\nAll Phase 8 Tests Passed!")

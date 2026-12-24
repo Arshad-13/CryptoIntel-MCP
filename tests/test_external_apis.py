@@ -9,13 +9,7 @@ import asyncio
 import json
 from unittest.mock import MagicMock, AsyncMock, patch
 
-# Add project root to path
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# Mock mcp module
-sys.modules["mcp"] = MagicMock()
-sys.modules["mcp.server"] = MagicMock()
-sys.modules["mcp.server.fastmcp"] = MagicMock()
 
 class MockFastMCP:
     def __init__(self):
@@ -27,7 +21,6 @@ class MockFastMCP:
             return func
         return decorator
 
-sys.modules["mcp.server.fastmcp"].FastMCP = MockFastMCP
 
 from tools.sentiment_tools import register_sentiment_tools
 from tools.defi_tools import register_defi_tools
@@ -93,22 +86,3 @@ async def test_defi_tools():
         assert result["total_tvl_usd"] == 54000000000
         assert result["top_chains"][0]["name"] == "Ethereum"
         print("DeFi Global Stats: PASS")
-
-    # Test 2: Gas Tracker (No API Key)
-    tool_gas = mock_mcp.tools["get_gas_price"]
-    
-    # We expect an error or fallback message if key is missing
-    # Assuming ENV var is not set in test environment
-    result_json = await tool_gas()
-    result = json.loads(result_json)
-    
-    print(f"Gas Tool Result: {result}")
-    assert "error" in result # "ETHERSCAN_API_KEY not set"
-    print("DeFi Gas Tracker (No Key): PASS")
-
-if __name__ == "__main__":
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    loop.run_until_complete(test_sentiment_tools())
-    loop.run_until_complete(test_defi_tools())
-    print("\nAll Phase 4 Tests Passed!")

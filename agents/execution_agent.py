@@ -9,7 +9,7 @@ Focuses on:
 """
 
 from .base_agent import BaseAgent, AgentContext, AgentDecision, AgentAction
-from tools.trading_tools import execute_order, get_positions
+from tools.trading_tools import execute_order
 import json
 
 
@@ -22,31 +22,20 @@ class ExecutionAgent(BaseAgent):
         super().__init__("ExecutionAgent")
         self.min_confidence_to_execute = 0.7  # Only execute if > 70% confident
     
-    def think(self, context: AgentContext) -> AgentDecision:
+    async def think(self, context: AgentContext) -> AgentDecision:
         """
         Analyze if and how to execute based on context.
         """
-        # Get current positions
-        pos_data = json.loads(get_positions())
-        balance = pos_data.get("balance_usd", 0)
-        positions = pos_data.get("positions", {})
-        
-        # Update context with live data
-        context.available_capital = balance
-        asset = context.symbol.split('/')[0] if '/' in context.symbol else context.symbol
-        context.current_position = positions.get(asset, 0)
-        
         # Check ML prediction from context
         ml_pred = context.ml_prediction or {}
         ml_signal = ml_pred.get("signal", "STATIONARY")
         ml_confidence = ml_pred.get("confidence", 0.0)
         
-        # Check risk assessment
-        risk_data = context.risk_assessment or {}
-        risk_score = risk_data.get("risk_score", 0)
+        # A missing risk assessment blocks buying (fail closed)
+        buy_blocked = (context.risk_assessment or {}).get("buy_blocked", True)
         
         # Decision logic
-        if risk_score > 0.5:
+        if ml_signal == "UP" and buy_blocked:
             return AgentDecision(
                 agent_name=self.name,
                 action=AgentAction.HOLD,
@@ -56,8 +45,8 @@ class ExecutionAgent(BaseAgent):
             )
         
         if ml_signal == "UP" and ml_confidence >= self.min_confidence_to_execute:
-            # Calculate position size (simplified: 5% of capital)
-            trade_value = balance * 0.05
+            equity = context.available_capital + context.current_position * (context.price or 0)
+            trade_value = min(equity * context.position_fraction, context.available_capital)
             quantity = trade_value / context.price if context.price else 0
             
             return AgentDecision(
@@ -66,7 +55,7 @@ class ExecutionAgent(BaseAgent):
                 confidence=ml_confidence,
                 rationale=f"ML Bullish ({ml_confidence:.1%}), Risk OK",
                 metadata={
-                    "order_type": "LIMIT",
+                    "order_type": "MARKET",
                     "quantity": round(quantity, 6),
                     "price": context.price,
                     "trade_value": round(trade_value, 2)
@@ -96,21 +85,18 @@ class ExecutionAgent(BaseAgent):
             metadata={}
         )
     
-    def act(self, decision: AgentDecision, context: AgentContext) -> AgentContext:
+    async def act(self, decision: AgentDecision, context: AgentContext) -> AgentContext:
         """
         Execute the order if action is BUY/SELL.
         """
         if decision.action in [AgentAction.BUY, AgentAction.SELL]:
             meta = decision.metadata
-            asset = context.symbol.split('/')[0] if '/' in context.symbol else context.symbol
-            
-            result_json = execute_order(
-                symbol=asset,
+            result = json.loads(await execute_order(
+                symbol=context.symbol,
                 side=decision.action.value,
                 quantity=meta.get("quantity", 0),
-                price=meta.get("price", 0)
-            )
-            result = json.loads(result_json)
+            ))
+            context.execution_result = result
             
             context.add_message(
                 self.name,

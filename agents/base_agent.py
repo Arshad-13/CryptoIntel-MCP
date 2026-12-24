@@ -39,6 +39,9 @@ class AgentContext:
     # Execution State
     current_position: float = 0.0
     available_capital: float = 0.0
+    position_fraction: float = 0.05  # Share of equity to put into a new buy
+    
+    execution_result: Optional[Dict[str, Any]] = None
     
     # Agent Communication
     messages: List[Dict[str, Any]] = field(default_factory=list)
@@ -86,7 +89,7 @@ class BaseAgent(ABC):
         self._is_active = True
     
     @abstractmethod
-    def think(self, context: AgentContext) -> AgentDecision:
+    async def think(self, context: AgentContext) -> AgentDecision:
         """
         Analyze the shared context and produce a decision.
         
@@ -99,7 +102,7 @@ class BaseAgent(ABC):
         pass
     
     @abstractmethod
-    def act(self, decision: AgentDecision, context: AgentContext) -> AgentContext:
+    async def act(self, decision: AgentDecision, context: AgentContext) -> AgentContext:
         """
         Execute or apply the decision, updating the context.
         
@@ -112,12 +115,12 @@ class BaseAgent(ABC):
         """
         pass
     
-    def run(self, context: AgentContext) -> AgentContext:
+    async def run(self, context: AgentContext) -> AgentContext:
         """
         Convenience method: think then act.
         """
-        decision = self.think(context)
-        return self.act(decision, context)
+        decision = await self.think(context)
+        return await self.act(decision, context)
     
     def __repr__(self):
         return f"<{self.__class__.__name__}(name='{self.name}')>"

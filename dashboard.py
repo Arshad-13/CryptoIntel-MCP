@@ -71,10 +71,6 @@ symbol = st.sidebar.text_input("Symbol", value="BTC/USDT").upper()
 refresh_rate = st.sidebar.slider("Refresh Rate (s)", 5, 60, 10, key="refresh")
 auto_refresh = st.sidebar.checkbox("Auto-Refresh", value=False)
 
-if auto_refresh:
-    time.sleep(refresh_rate)
-    st.rerun()
-
 if st.sidebar.button("Manual Refresh"):
     st.rerun()
 
@@ -97,7 +93,7 @@ try:
         st.stop()
         
     price = float(ticker.get("last_price", 0))
-    change = float(ticker.get("percentage_change", 0))
+    change = float(ticker.get("price_change_percent_24h", 0))
     
     with col_head_1:
         st.title(f"{symbol} · ${price:,.2f}")
@@ -221,7 +217,7 @@ try:
             # Reorder columns
             if not df.empty and "timestamp" in df.columns:
                 df = df[["timestamp", "severity", "symbol", "message", "is_read"]]
-                st.dataframe(df.style.applymap(lambda v: "color: red;" if v == "CRITICAL" else None, subset=["severity"]))
+                st.dataframe(df.style.map(lambda v: "color: red;" if v == "CRITICAL" else None, subset=["severity"]))
         else:
             st.info("No alerts found.")
 
@@ -231,3 +227,7 @@ except Exception as e:
     import traceback
     st.expander("Traceback").code(traceback.format_exc())
 
+# Refresh only after the page has been drawn
+if auto_refresh:
+    time.sleep(refresh_rate)
+    st.rerun()

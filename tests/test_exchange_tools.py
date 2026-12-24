@@ -1,105 +1,51 @@
-"""
-Verification Tests for Phase 7 (Exchange Connectivity)
-Tests ccxt wrapper tools with mocked exchange responses.
-"""
+"""Exchange adapters and fallback, with HTTP responses shaped like the real APIs."""
 
-import sys
-import os
-import asyncio
 import json
-from unittest.mock import MagicMock, AsyncMock, patch
 
-# Add project root to path
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import httpx
+import pytest
 
-# Mock mcp module
-sys.modules["mcp"] = MagicMock()
-sys.modules["mcp.server"] = MagicMock()
-sys.modules["mcp.server.fastmcp"] = MagicMock()
+import tools.exchange_tools as exchange
 
-# Import the tool module (ccxt will be real or ImportError initially, but we patch it)
-# We need to handle potential ImportError if ccxt is missing in env, 
-# ensuring we can still test the logic by mocking.
-try:
-    from tools.exchange_tools import register_exchange_tools
-except ImportError:
-    # If import fails because ccxt missing, we mock it globally first
-    sys.modules["ccxt"] = MagicMock()
-    sys.modules["ccxt.async_support"] = MagicMock()
-    from tools.exchange_tools import register_exchange_tools
+BINANCE_BOOK = {"lastUpdateId": 1, "bids": [["50000.0", "1.5"]], "asks": [["50010.0", "1.0"]]}
+KRAKEN_BOOK = {"error": [], "result": {"XBTUSDT": {
+    "bids": [["49990.0", "2.0", 1700000000]], "asks": [["50020.0", "1.0", 1700000000]]}}}
 
-class MockFastMCP:
-    def __init__(self):
-        self.tools = {}
-    
-    def tool(self):
-        def decorator(func):
-            self.tools[func.__name__] = func
-            return func
-        return decorator
 
-async def test_exchange_tools():
-    print("\n--- Testing Exchange Connectivity Tools ---")
-    mock_mcp = MockFastMCP()
-    register_exchange_tools(mock_mcp)
-    
-    tool_book = mock_mcp.tools["fetch_orderbook"]
-    tool_ticker = mock_mcp.tools["fetch_ticker"]
-    
-    # We patch 'tools.exchange_tools.ccxt' to replace the library used in the module
-    with patch("tools.exchange_tools.ccxt") as mock_ccxt:
-        # Setup Exchange Mock
-        mock_exchange = AsyncMock()
-        mock_exchange.fetch_order_book.return_value = {
-            "bids": [[50000.0, 1.5]],
-            "asks": [[50010.0, 1.0]],
-            "nonce": 12345,
-            "datetime": "2023-01-01T00:00:00Z"
-        }
-        mock_exchange.fetch_ticker.return_value = {
-            "last": 50005.0,
-            "high": 51000.0,
-            "low": 49000.0,
-            "baseVolume": 1000.0,
-            "percentage": 1.2
-        }
-        mock_exchange.close.return_value = None # AsyncMock returns coroutine by default
-        
-        # Setup ccxt module mock
-        mock_ccxt.exchanges = ["binance"]
-        # When binance class is instantiated, return mock_exchange
-        mock_ccxt.binance.return_value = mock_exchange
-        
-        # 1. Test fetch_orderbook
-        print("Testing fetch_orderbook...")
-        result_json = await tool_book("BTC/USDT", "binance", 10)
-        result = json.loads(result_json)
-        
-        if "error" in result:
-             print(f"ERROR in tool: {result}")
-        
-        assert result.get("symbol") == "BTC/USDT"
-        assert len(result.get("bids", [])) == 1
-        print("fetch_orderbook: PASS")
+@pytest.fixture
+def route(monkeypatch):
+    """Serve each host from a dict of httpx responses."""
+    hosts = {}
 
-        # 2. Test fetch_ticker
-        print("\nTesting fetch_ticker...")
-        result_json = await tool_ticker("BTC/USDT", "binance")
-        result = json.loads(result_json)
-        
-        assert result.get("last_price") == 50005.0
-        print("fetch_ticker: PASS")
-        
-        # 3. Test Invalid Exchange
-        print("\nTesting invalid exchange...")
-        result_json = await tool_book("BTC/USDT", "invalid_ex")
-        result = json.loads(result_json)
-        
-        assert "error" in result
-        print("Invalid exchange handling: PASS")
+    def client(**kwargs):
+        return httpx.AsyncClient(transport=httpx.MockTransport(
+            lambda request: hosts.get(request.url.host, httpx.Response(503))))
 
-if __name__ == "__main__":
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    loop.run_until_complete(test_exchange_tools())
-    print("\nAll Phase 7 Tests Passed!")
+    monkeypatch.setattr(exchange, "http_client", client)
+    return hosts
+
+
+async def test_orderbook_from_binance(route):
+    route["api.binance.com"] = httpx.Response(200, json=BINANCE_BOOK)
+    result = json.loads(await exchange.fetch_orderbook("BTC/USDT", "binance", 10))
+    assert result["bids"] == [[50000.0, 1.5]] and result["fallback_used"] is False
+
+
+async def test_orderbook_falls_back_and_says_so(route):
+    route["api.kraken.com"] = httpx.Response(200, json=KRAKEN_BOOK)
+    result = json.loads(await exchange.fetch_orderbook("BTC/USDT"))
+    assert result["exchange"] == "kraken" and result["fallback_used"] is True
+
+
+async def test_all_exchanges_down_is_an_error(route):
+    assert "error" in json.loads(await exchange.fetch_orderbook("BTC/USDT"))
+
+
+async def test_ticker(route):
+    route["api.binance.com"] = httpx.Response(200, json={"lastPrice": "50005.0", "priceChangePercent": "1.2"})
+    result = json.loads(await exchange.fetch_ticker("BTC/USDT"))
+    assert result["last_price"] == 50005.0 and result["price_change_percent_24h"] == 1.2
+
+
+async def test_unknown_exchange_is_an_error(route):
+    assert "error" in json.loads(await exchange.fetch_orderbook("BTC/USDT", "nope", fallback=False))

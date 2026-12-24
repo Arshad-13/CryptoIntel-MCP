@@ -13,8 +13,9 @@ FEATURES (v1.26.2):
 import json
 from datetime import datetime
 from typing import Optional, Dict, Any, List
-import httpx
 from mcp.server.fastmcp import FastMCP
+
+from core.http_client import http_client
 
 # Exchange API endpoints
 EXCHANGE_APIS = {
@@ -65,7 +66,7 @@ async def _fetch_binance_orderbook(symbol: str, limit: int) -> Dict[str, Any]:
     
     print(f"[DEBUG] Binance API: GET {url}?symbol={symbol_formatted}&limit={limit}", file=sys.stderr)
     
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    async with http_client() as client:
         response = await client.get(url, params=params)
         response.raise_for_status()
         data = response.json()
@@ -87,7 +88,7 @@ async def _fetch_kraken_orderbook(symbol: str, limit: int) -> Dict[str, Any]:
     
     print(f"[DEBUG] Kraken API: GET {url}?pair={symbol_formatted}&count={limit}", file=sys.stderr)
     
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    async with http_client() as client:
         response = await client.get(url, params=params)
         response.raise_for_status()
         data = response.json()
@@ -116,7 +117,7 @@ async def _fetch_coinbase_orderbook(symbol: str, limit: int) -> Dict[str, Any]:
     
     print(f"[DEBUG] Coinbase API: GET {url}", file=sys.stderr)
     
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    async with http_client() as client:
         response = await client.get(url, params=params)
         response.raise_for_status()
         data = response.json()
@@ -233,7 +234,7 @@ async def fetch_ticker(symbol: str, exchange: str = "binance") -> str:
             url = EXCHANGE_APIS["binance"]["ticker"]
             params = {"symbol": symbol_formatted}
             
-            async with httpx.AsyncClient(timeout=30.0) as client:
+            async with http_client() as client:
                 response = await client.get(url, params=params)
                 response.raise_for_status()
                 data = response.json()
@@ -278,7 +279,7 @@ def list_supported_exchanges() -> str:
     """
     return json.dumps({
         "recommended": SUPPORTED_EXCHANGES,
-        "note": "Most CCXT-supported exchanges work, but these are verified."
+        "note": "Order books work on all three; fetch_ticker supports binance only."
     })
 
 def register_exchange_tools(mcp: FastMCP) -> None:

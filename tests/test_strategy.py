@@ -9,13 +9,7 @@ import json
 import asyncio
 from unittest.mock import MagicMock
 
-# Add project root
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# Mock mcp
-sys.modules["mcp"] = MagicMock()
-sys.modules["mcp.server"] = MagicMock()
-sys.modules["mcp.server.fastmcp"] = MagicMock()
 
 class MockFastMCP:
     def __init__(self):
@@ -27,12 +21,7 @@ class MockFastMCP:
             return func
         return decorator
 
-sys.modules["mcp.server.fastmcp"].FastMCP = MockFastMCP
 
-# Mock libraries (Mock BEFORE importing tools)
-sys.modules["ccxt"] = MagicMock()
-sys.modules["ccxt.async_support"] = MagicMock()
-sys.modules["aiosqlite"] = MagicMock()
 
 from tools.strategy_tools import register_strategy_tools
 
@@ -84,7 +73,3 @@ def test_strategy():
         # Strategy logic: "ML Bearish but Sentiment is Extreme Greed" -> Reason check
         assert "Squeeze Risk" in res_bear['reason'] or res_bear['action'] == "HOLD"
         print("Risk Filter: PASS")
-
-if __name__ == "__main__":
-    test_strategy()
-    print("\nAll Phase 13 Tests Passed!")
