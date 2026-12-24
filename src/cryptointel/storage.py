@@ -45,6 +45,13 @@ MIGRATIONS = [
         explanation TEXT NOT NULL, price REAL NOT NULL, trend TEXT NOT NULL, usd REAL, order_id INTEGER
     );
     """,
+    """
+    CREATE TABLE my_trades (
+        id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, source TEXT NOT NULL, time TEXT NOT NULL, base TEXT NOT NULL,
+        quote TEXT NOT NULL, side TEXT NOT NULL, quantity TEXT NOT NULL, price TEXT NOT NULL, fee TEXT NOT NULL,
+        fee_asset TEXT NOT NULL, value_usd TEXT, fee_usd TEXT
+    );
+    """,
 ]
 
 

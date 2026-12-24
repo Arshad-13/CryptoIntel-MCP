@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from .alerts import AlertCenter
 from .analytics.signals import Analyst
 from .config import Settings, adopt_legacy_data
+from .journal.journal import Journal
 from .providers.exchanges import MarketData
 from .providers.http import Http
 from .providers.reference import Reference
@@ -34,6 +35,7 @@ class App:
         self.broker = Broker(self.ledger, self.market, self.settings)
         self.analyst = Analyst(self.market, self.reference, self.storage)
         self.autopilot = Autopilot(self.broker, self.analyst)
+        self.journal = Journal(self.storage, self.market)
         self.alerts = AlertCenter(self.storage, self.market, self.reference, self.streams, self.http, self.settings)
 
     @asynccontextmanager

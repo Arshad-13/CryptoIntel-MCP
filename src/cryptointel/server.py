@@ -26,6 +26,7 @@ from .analytics.trend import HISTORY, loss_profile
 from .app import App
 from .config import Settings, Venue
 from .errors import CryptoIntelError, InvalidInput, ProviderError
+from .journal.journal import ImportReport, MyTradesReport
 from .ml import deeplob
 from .models import Book, CandleTable, Ticker
 from .providers.reference import (
@@ -460,9 +461,19 @@ def create_server(app: App) -> MCPServer:
         return await app.broker.portfolio()
 
     @tool(READ)
-    async def portfolio_risk_report() -> PortfolioRisk:
-        """Volatility, value at risk, drawdown and correlations of the paper account, from real daily returns."""
-        return await portfolio_risk(await app.broker.portfolio(), app.market, app.settings.default_quote)
+    async def portfolio_risk_report(
+        account: Annotated[
+            Literal["paper", "mine"], Field(description="mine = the user's own coins from import_trades")
+        ] = "paper",
+    ) -> PortfolioRisk:
+        """Volatility, value at risk, drawdown and correlations of an account, from real daily returns."""
+        if account == "mine":
+            mine = await app.journal.report()
+            values, total = {h.asset: h.value_usd for h in mine.holdings}, mine.holdings_value_usd
+        else:
+            paper = await app.broker.portfolio()
+            values, total = {h.asset: h.value_usd for h in paper.holdings}, paper.equity_usd
+        return await portfolio_risk(values, total, app.market, app.settings.default_quote)
 
     @tool(LOCAL_READ)
     async def order_history(limit: Annotated[int, Field(ge=1, le=200)] = 20) -> list[PaperOrder]:
@@ -482,6 +493,37 @@ def create_server(app: App) -> MCPServer:
             raise InvalidInput("Nothing was changed. Set confirm to true after the user agrees.")
         app.ledger.reset(None if starting_cash is None else Decimal(str(starting_cash)))
         return Done(message=f"New paper account with ${app.ledger.account().cash:,.2f}.")
+
+    # --- The user's own trades ---
+
+    @tool(WRITE)
+    async def import_trades(
+        path: Annotated[str, Field(description="Full path of a .csv file on this computer")],
+        confirm: Annotated[bool, Field(description="False only previews. Ask the user before using true")] = False,
+    ) -> ImportReport:
+        """
+        Read the user's real trades from a CSV export: Binance spot trade history, Kraken trades or Coinbase transactions.
+
+        No exchange account is connected. Trades stay on this computer, but what you read from them goes to the AI
+        provider, so show the preview and its privacy note first. Importing the same file twice adds nothing.
+        """
+        return await app.journal.load(path, confirm)
+
+    @tool(READ)
+    async def my_trades_report() -> MyTradesReport:
+        """
+        The user's own imported trades: holdings, true cost, profit, fees, and a review of habits and results.
+
+        Name what is unknown instead of filling it in, and do not turn this into a recommendation to trade.
+        """
+        return await app.journal.report()
+
+    @tool(DESTRUCTIVE)
+    async def forget_my_trades(confirm: bool) -> Done:
+        """Delete all imported trades from this computer. The CSV files stay. Ask the user before using this."""
+        if not confirm:
+            raise InvalidInput("Nothing was deleted. Set confirm to true after the user agrees.")
+        return Done(message=f"Deleted {app.journal.forget()} imported trades.")
 
     # --- Prompts ---
 
@@ -509,6 +551,15 @@ def create_server(app: App) -> MCPServer:
         return (
             "Review the paper account with portfolio_report, portfolio_risk_report and order_history. Explain what drove "
             "the result, how much came from fees, which position carries most risk, and one change worth considering."
+        )
+
+    @server.prompt()
+    def review_my_trades() -> str:
+        """Learn from your own imported trades."""
+        return (
+            "Review my imported trades with my_trades_report, and portfolio_risk_report for the account called mine. Start "
+            "with what is unknown or left out. Then explain the result, the fees, how long winners and losers were held, "
+            "and how it compares with bitcoin. Suggest at most two habits to change, and say if there is too little data."
         )
 
     return server

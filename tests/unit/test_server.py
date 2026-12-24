@@ -41,7 +41,7 @@ async def test_every_tool_is_documented_and_annotated(connect):
         for tool in tools:
             assert tool.description and tool.annotations and tool.output_schema, tool.name
         destructive = {t.name for t in tools if t.annotations.destructive_hint}
-        assert destructive == {"delete_alert", "reset_paper_account"}
+        assert destructive == {"delete_alert", "reset_paper_account", "forget_my_trades"}
 
 
 async def test_prompts_only_name_real_tools(connect):

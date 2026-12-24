@@ -15,6 +15,7 @@ from cryptointel.analytics.signals import Analyst
 from cryptointel.config import Settings
 from cryptointel.errors import InvalidInput, ProviderError
 from cryptointel.models import Book, Candle, Candles, Level, Trade, utcnow
+from cryptointel.providers.exchanges import INTERVALS
 from cryptointel.providers.reference import Sentiment
 from cryptointel.storage import Storage
 from cryptointel.symbols import Pair
@@ -235,7 +236,7 @@ async def test_bad_alerts_are_refused(alerts, args):
 
 
 def candles(closes, interval="1h", end=None):
-    step = timedelta(hours=1) if interval == "1h" else timedelta(minutes=5)
+    step = timedelta(seconds=INTERVALS[interval])
     end = end or datetime(2026, 1, 1, tzinfo=UTC)
     rows = [Candle(open_time=end - step * (len(closes) - i), open=c, high=c * 1.01, low=c * 0.99, close=c, volume=1)
             for i, c in enumerate(closes)]  # fmt: skip
