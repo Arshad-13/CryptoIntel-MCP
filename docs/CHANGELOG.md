@@ -2,7 +2,7 @@
 
 All notable changes to the Market Intelligence MCP Server project.
 
-## [3.0.0] - Unreleased
+## [3.0.0] - 2026-12-25
 
 ### Removed
 - `analyze_market` no longer says buy, sell or hold. On seven years of history that checklist had no usable edge, and three of
