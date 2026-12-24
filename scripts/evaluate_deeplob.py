@@ -34,7 +34,7 @@ def load(path):
         if t < due or len(bids) < 10 or len(asks) < 10:
             continue
         due = max(due + CADENCE, t + CADENCE / 2)
-        rows.append([float(v) for b, a in zip(bids[:10], asks[:10]) for v in (*b[:2], *a[:2])])
+        rows.append([float(v) for b, a in zip(bids[:10], asks[:10], strict=True) for v in (*b[:2], *a[:2])])
         segments.append(segment)
     return np.array(rows), np.array(segments)
 
@@ -72,7 +72,10 @@ def main(path):
 
     b, bq, a, aq = x[ends - 1, :4].T
     signal = (bq - aq) / (bq + aq)  # microprice gap in half-spreads; the last row the model sees too
-    best = max(np.linspace(0, 0.99, 34), key=lambda t: macro_f1(y[tune], np.where(signal > t, 2, np.where(signal < -t, 0, 1))[tune]))
+    best = max(
+        np.linspace(0, 0.99, 34),
+        key=lambda t: macro_f1(y[tune], np.where(signal > t, 2, np.where(signal < -t, 0, 1))[tune]),
+    )
     outputs["heuristic"] = (np.where(signal > best, 2, np.where(signal < -best, 0, 1)), signal)
     outputs["always_neutral"] = (np.ones(len(y), int), np.zeros(len(y)))
 
@@ -81,7 +84,9 @@ def main(path):
     for name, (pred, score) in outputs.items():
         gain = ((pred == y).astype(float) - neutral_ok)[test]
         blocks = [gain[i : i + BLOCK] for i in range(0, len(gain), BLOCK)]
-        means = [np.concatenate([blocks[j] for j in rng.integers(len(blocks), size=len(blocks))]).mean() for _ in range(2000)]
+        means = [
+            np.concatenate([blocks[j] for j in rng.integers(len(blocks), size=len(blocks))]).mean() for _ in range(2000)
+        ]
         result[name] = {
             "accuracy": round(float((pred == y)[test].mean()), 4),
             "gain_over_neutral_95ci": [round(float(v), 4) for v in np.percentile(means, [2.5, 97.5])],

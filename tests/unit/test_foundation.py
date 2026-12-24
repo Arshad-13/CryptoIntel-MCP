@@ -158,13 +158,13 @@ async def test_live_market_data():
     try:
         market, ref = MarketData(http, ["binance", "kraken", "coinbase"]), Reference(http, Settings())
         eth = Pair("ETH", "USD")
-        ticker, candles, kraken, coinbase, overview, futures, protocol, coin, gas, defi = await asyncio.gather(
+        ticker, candles, kraken, coinbase, overview, futures, protocol, coin, defi = await asyncio.gather(
             market.ticker(BTC), market.candles(BTC, "1h", 1500, "binance"),
             market.book(eth, 10, "kraken"), market.book(eth, 10, "coinbase"),
-            ref.overview(), ref.derivatives(BTC), ref.protocol("aave"), ref.coin("ETH"), ref.gas(), ref.defi(),
+            ref.overview(), ref.derivatives(BTC), ref.protocol("aave"), ref.coin("ETH"), ref.defi(),
         )  # fmt: skip
         assert ticker.last > 0 and len(candles.candles) == 1500 and kraken.mid > 0 and coinbase.mid > 0
         assert overview.total_market_cap_usd > 0 and futures.open_interest_usd > 0 and protocol.tvl_usd > 1e9
-        assert coin.symbol == "ETH" and gas.fast_gwei > 0 and defi.total_tvl_usd > 0
+        assert coin.symbol == "ETH" and defi.total_tvl_usd > 0
     finally:
         await http.close()

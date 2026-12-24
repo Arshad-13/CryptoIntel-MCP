@@ -84,11 +84,13 @@ def test_detector_is_silent_while_learning_and_on_a_normal_market():
 
 def test_detector_finds_each_kind():
     d, t = warmed_up()
-    assert [a.kind for a in d.on_book(t, book(spread=1.0))] == ["spread_shock"]
-    assert d.on_book(t + 1, book(spread=1.0)) == []  # reported once per minute
-    assert [a.kind for a in d.on_book(t + 2, book(size=0.1))] == ["depth_collapse"]
-    d.on_trade(t + 3, trade(quantity=1000))
-    assert "volume_burst" in [a.kind for a in d.on_book(t + 3, book())]
+    assert d.on_book(t, book(spread=1.0)) == []  # one odd snapshot is noise
+    assert [a.kind for a in d.on_book(t + 1, book(spread=1.0))] == ["spread_shock"]
+    assert d.on_book(t + 2, book(spread=1.0)) == []  # reported once per minute
+    d.on_book(t + 2.1, book(size=0.1))
+    assert [a.kind for a in d.on_book(t + 3.1, book(size=0.1))] == ["depth_collapse"]
+    d.on_trade(t + 4, trade(quantity=1000))
+    assert "volume_burst" in [a.kind for a in d.on_book(t + 4, book())]
 
 
 @pytest.mark.parametrize("traded,expected", [(0, True), (50, False)])
@@ -101,6 +103,13 @@ def test_vanishing_orders_must_be_cancelled_not_traded(traded, expected):
             d.on_trade(t + 2 * i + 0.5, trade(99.985, 0.0, buy=False).model_copy(update={"quantity": traded}))
         kinds += [a.kind for a in d.on_book(t + 2 * i + 1, book())]
     assert ("vanishing_orders" in kinds) is expected
+
+
+def test_constant_flicker_is_normal_for_a_busy_pair():
+    d, reports = AnomalyDetector(), []
+    for i in range(1200):  # a large bid appears and is cancelled every second, for ten minutes
+        reports += d.on_book(i / 2, book(bids={99.985: 50} if i % 2 else None))
+    assert d.ready and reports == []
 
 
 # --- Streams ---

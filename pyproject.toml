@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Arshad Khatib" }]
 keywords = ["mcp", "cryptocurrency", "market-data", "paper-trading", "claude"]
 dependencies = [
-    "mcp>=1.25,<2",
+    "mcp>=2.4,<3",
     "httpx>=0.27",
     "truststore>=0.9",
     "pydantic>=2.7",
@@ -24,7 +24,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dashboard = ["streamlit>=1.37", "pandas>=2.1", "plotly>=5.18"]
+dashboard = ["streamlit>=1.46", "pandas>=2.1"]
 ml = ["onnxruntime>=1.17"]
 
 [dependency-groups]
@@ -32,6 +32,7 @@ dev = ["pytest>=8", "pytest-asyncio>=0.24", "hypothesis>=6.100", "ruff>=0.6", "m
 
 [project.scripts]
 cryptointel-mcp = "cryptointel.server:main"
+cryptointel-dashboard = "cryptointel.dashboard:main"
 
 [project.urls]
 Repository = "https://github.com/Arshad-13/CryptoIntel-MCP"
@@ -42,7 +43,7 @@ packages = ["src/cryptointel"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src", ".", "tests/unit"]
+pythonpath = ["src", "tests/unit"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-m 'not live'"
@@ -61,3 +62,4 @@ packages = ["cryptointel"]
 mypy_path = "src"
 check_untyped_defs = true
 ignore_missing_imports = true
+plugins = ["pydantic.mypy"]
