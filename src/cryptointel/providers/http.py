@@ -64,6 +64,15 @@ class Http:
             self._cache[key] = (time.monotonic() + ttl, fetched_at, data)
         return data, fetched_at
 
+    async def post_json(self, url: str, body: Mapping[str, Any]) -> None:
+        """Send once, without retries: a repeated webhook call would notify twice."""
+        try:
+            response = await self._client.post(url, json=body)
+        except httpx.HTTPError as exc:
+            raise ProviderError(f"Webhook could not be reached ({type(exc).__name__})") from None
+        if not response.is_success:
+            raise ProviderError(f"Webhook answered HTTP {response.status_code}")
+
     async def _fetch(self, url: str, params: Mapping[str, Any] | None, headers: Mapping[str, str] | None) -> Any:
         host = httpx.URL(url).host
         error: ProviderError = ProviderError(f"{host} could not be reached")

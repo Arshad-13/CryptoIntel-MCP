@@ -22,6 +22,23 @@ MIGRATIONS = [
     CREATE TABLE equity (time TEXT PRIMARY KEY, equity TEXT NOT NULL);
     CREATE TABLE trading_days (day TEXT PRIMARY KEY, start_equity TEXT NOT NULL);
     """,
+    """
+    CREATE TABLE alert_rules (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, pair TEXT NOT NULL, condition TEXT NOT NULL, threshold REAL,
+        repeat_minutes INTEGER, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL,
+        last_fired_at TEXT, last_error TEXT
+    );
+    CREATE TABLE alert_events (
+        id INTEGER PRIMARY KEY, rule_id INTEGER NOT NULL, time TEXT NOT NULL, message TEXT NOT NULL,
+        read INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE signals (
+        id INTEGER PRIMARY KEY, time TEXT NOT NULL, pair TEXT NOT NULL, source TEXT NOT NULL,
+        direction TEXT NOT NULL, strength REAL NOT NULL, price REAL NOT NULL, horizon_seconds INTEGER NOT NULL,
+        return_pct REAL
+    );
+    CREATE INDEX signals_open ON signals (pair, time) WHERE return_pct IS NULL;
+    """,
 ]
 
 
