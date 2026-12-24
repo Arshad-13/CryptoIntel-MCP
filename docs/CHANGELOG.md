@@ -2,7 +2,7 @@
 
 All notable changes to the Market Intelligence MCP Server project.
 
-## [2.1.0] - Unreleased
+## [2.1.0] - 2026-12-24
 
 ### Fixed
 - On Windows, the dashboard showed a separate, empty account when Claude Desktop came from the Microsoft Store. Data now
