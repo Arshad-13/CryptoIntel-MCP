@@ -44,6 +44,7 @@ class PairStream:
         self.pair = pair
         self.started = time.time()
         self.connected = False
+        self.watched = False  # started by the user, not only by an anomaly alert
         self.last_error: str | None = None
         self.book: Book | None = None
         self.book_time = 0.0

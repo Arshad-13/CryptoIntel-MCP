@@ -140,7 +140,7 @@ Read-only.
 
 ## backtest_strategy
 
-Walk-forward backtest of a long-or-flat strategy, with costs, compared with buy-and-hold and with random timing. Judge it by out_of_sample. in_sample_best is hindsight and always flatters. "trend" holds while the close is above its average; on the 1d interval that is the rule analyze_market describes.
+Walk-forward backtest of a long-or-flat strategy, with costs, compared with buy-and-hold and with random timing. Judge it by out_of_sample. in_sample_best is hindsight and always flatters. "trend" holds while the close is above its 50-candle average; on the 1d interval that is exactly the rule of analyze_market and auto_paper_trade.
 
 Read-only.
 
@@ -234,7 +234,7 @@ Changes state.
 
 ## delete_alert
 
-Delete an alert rule.
+Delete an alert rule. A stream that only this anomaly alert needed stops too.
 
 **Deletes data.**
 
@@ -329,7 +329,7 @@ Changes state.
 
 ## reset_paper_account
 
-Delete all paper positions, orders and history, and start again. Ask the user before using this.
+Delete all paper positions, their stops, orders and history, and start again. Ask the user before using this.
 
 **Deletes data.**
 
@@ -340,7 +340,7 @@ Delete all paper positions, orders and history, and start again. Ask the user be
 
 ## import_trades
 
-Read the user's real trades from a CSV export: Binance spot trade history, Kraken trades or Coinbase transactions. No exchange account is connected. Trades stay on this computer, but what you read from them goes to the AI provider, so show the preview and its privacy note first. Importing the same file twice adds nothing.
+Read the user's real trades from a CSV export: Binance spot trade history, Kraken trades or Coinbase transactions. No exchange account is connected. Trades stay on this computer, but what you read from them goes to the AI provider, so show the preview and its privacy note first. Importing the same file twice adds nothing, and trades that another file already contained are left out and counted.
 
 Changes state.
 
@@ -348,6 +348,7 @@ Changes state.
 |---|---|---|---|
 | `path` | string | required | Full path of a .csv file on this computer |
 | `confirm` | boolean | `False` | False only previews. Ask the user before using true |
+| `keep_possible_duplicates` | boolean | `False` | Also import trades that look the same as ones from another file |
 
 ## my_trades_report
 

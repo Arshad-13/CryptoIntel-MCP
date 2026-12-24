@@ -165,8 +165,7 @@ async def test_a_stream_an_alert_needs_cannot_be_stopped_by_surprise(center):
     with pytest.raises(InvalidInput, match=f"alert {rule.id}"):
         await center.stop_stream(BTC)
     assert BTC in center.streams.streams
-    center.delete(rule.id)
-    await center.stop_stream(BTC)
+    assert await center.delete(rule.id) == ["BTC/USDT"]
     await center.check()
     assert center.streams.streams == {}
     with pytest.raises(InvalidInput, match="No stream"):

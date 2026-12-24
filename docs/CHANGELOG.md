@@ -17,6 +17,7 @@ All notable changes to the Market Intelligence MCP Server project.
 - `price_history` returns `columns` and `rows` instead of candle objects, which takes about half the space.
 - `signal_track_record` scores the trend after a week and asks for 1,000 results instead of 100. Old results appear as
   `checklist-v1`, marked as retired.
+- `scan_market` calls its price `last_close`, because it is the last finished candle and not the live price.
 - `set_trading_halt` now also stops `auto_paper_trade` from selling. Selling by hand and stops keep working.
 - The `cryptointel` command has subcommands: `doctor`, `check`, `schedule` and `notify-test`. Without one it is the server.
 
@@ -27,13 +28,16 @@ All notable changes to the Market Intelligence MCP Server project.
   the order that closes it says so.
 - `auto_trade_log`: every automated decision and its reason.
 - Alerts through ntfy and Telegram, and a scheduled check for when your AI app is closed.
-- Backtests of up to 20,000 candles, a `trend` strategy, and `beats_random_timing_pct`.
+- Backtests of up to 20,000 candles, a `trend` strategy that tests the same 50-day rule on daily candles, and `beats_random_timing_pct`.
 - `portfolio_risk_report` for your own coins.
 - An MCP Registry entry, an experimental one-click bundle, and a privacy page.
 
 ### Fixed
 - Several paper orders at the same moment could be refused with "a holding has no live price".
 - An anomaly alert could miss an anomaly in the instant it was created.
+- Selling more than the account holds named the wrong amount in the error.
+- A stream that only an anomaly alert needed kept running after the alert was gone.
+- `defi_protocol` often had no chains while DefiLlama was slow. It now falls back to a second list.
 
 ## [2.1.0] - 2026-12-24
 

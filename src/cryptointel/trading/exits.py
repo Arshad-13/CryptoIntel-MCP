@@ -32,7 +32,12 @@ class Protection(BaseModel):
     effective_stop_price: float | None = Field(
         description="The stop that counts: the higher of stop_price and trailing_stop_price"
     )
-    checked_until: datetime
+    checked_until: datetime = Field(
+        description="Every price up to here has been compared with the stops. Only finished one-minute candles count, so this first "
+        "moves up to two and a half minutes after the stop is set"
+    )
+    last_checked_at: datetime | None = Field(description="When the checker last ran. Null until its first run")
+    last_error: str | None = Field(description="Why the last check failed, if it did. It is repeated until it works")
     note: str = (
         "Whichever is reached first, effective_stop_price or take_profit_price, sells the whole position, also if you buy more. If one "
         "candle touches both, the stop counts. Closing the position removes these. Checked only while the server or the scheduled check runs; missed "
@@ -96,6 +101,7 @@ class ExitKeeper:
             found[r["asset"]] = Protection(
                 asset=r["asset"], stop_price=r["stop"], take_profit_price=r["target"], trail_pct=r["trail_pct"],
                 trailing_stop_price=trailing, effective_stop_price=stop, checked_until=r["checked_at"],
+                last_checked_at=r["looked_at"], last_error=r["error"],
             )  # fmt: skip
         return found
 
@@ -103,11 +109,18 @@ class ExitKeeper:
         """Look at every candle since the last check. Returns a message for each position that was closed."""
         messages = []
         for row in self.db.execute("SELECT * FROM exits").fetchall():
+            error = None
             try:
                 if message := await self._check(row):
                     messages.append(message)
             except ProviderError as exc:  # nothing is lost: the next check starts from the same moment
+                error = str(exc)
                 log.warning("Exit check for %s failed: %s", row["asset"], exc)
+            except Exception:  # the other positions still need their check
+                error = "Internal error; see the server log"
+                log.exception("Exit check for %s failed", row["asset"])
+            self.db.execute("UPDATE exits SET looked_at = ?, error = ? WHERE asset = ? AND created_at = ?",
+                            (utcnow().isoformat(), error, row["asset"], row["created_at"]))  # fmt: skip
         return messages
 
     async def _check(self, row) -> str | None:  # noqa: ANN001

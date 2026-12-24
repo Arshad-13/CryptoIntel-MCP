@@ -98,10 +98,22 @@ class AlertCenter:
                 db.executemany("UPDATE alert_events SET read = 1 WHERE id = ?", [(r["id"],) for r in rows])
         return [AlertEvent(**dict(r)) for r in rows]
 
-    def delete(self, rule_id: int) -> None:
+    async def release_streams(self) -> list[str]:
+        """Stop streams that only an anomaly alert started, once no active alert needs them."""
+        needed = {r.pair for r in self.rules() if r.condition == "anomaly"}
+        stopped = []
+        for pair, stream in list(self.streams.streams.items()):
+            if not stream.watched and str(pair) not in needed and pair in self.streams.streams:
+                stopped.append(str(pair))
+                await self.streams.stop(pair)
+        return stopped
+
+    async def delete(self, rule_id: int) -> list[str]:
+        """Returns the pairs whose stream stopped because of it."""
         with self.storage.transaction() as db:
             if db.execute("DELETE FROM alert_rules WHERE id = ?", (rule_id,)).rowcount == 0:
                 raise InvalidInput(f"There is no alert with id {rule_id}.")
+        return await self.release_streams()
 
     async def run(self) -> None:
         while True:
@@ -133,6 +145,8 @@ class AlertCenter:
                 fired.append(result)
         for message in fired:
             await self.notifier.send(message)
+        if streams:  # also after an alert fired for the last time, or was deleted by another process
+            await self.release_streams()
         return fired
 
     async def _evaluate(self, rule: AlertRule) -> str | None:

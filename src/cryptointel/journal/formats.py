@@ -15,6 +15,7 @@ from ..errors import InvalidInput
 
 MAX_BYTES = 20_000_000
 MAX_PREAMBLE = 20
+MAX_PROBLEMS = 10  # bad lines named in one message
 TEMPLATE = "time,pair,side,quantity,price,fee,fee_asset"
 EXAMPLE = "2026-01-31 14:05:00,BTC/USDT,buy,0.01,43000,0.43,USDT"
 # Longest first, so that BTCFDUSD is not read as BTCFD/USD
@@ -165,7 +166,7 @@ FORMATS: list[tuple[str, set[str], Callable[[dict[str, str]], ImportedTrade]]] =
     ("Binance", {"Date(UTC)", "Market", "Type", "Price", "Amount", "Fee", "Fee Coin"}, _binance),
     ("Kraken", {"txid", "pair", "time", "type", "price", "cost", "fee", "vol", "margin"}, _kraken),
     ("Coinbase", {"Timestamp", "Transaction Type", "Asset", "Quantity Transacted", "Subtotal"}, _coinbase),
-    ("template", {"time", "pair", "side", "quantity", "price"}, _template),
+    ("Generic CSV", {"time", "pair", "side", "quantity", "price"}, _template),
 ]
 
 
@@ -213,7 +214,7 @@ def parse(text: str) -> ParsedFile:
             "This is not a trade export I recognise. Supported: Binance spot trade history, Kraken trades and Coinbase "
             f"transactions. For anything else, make a CSV with this header: {TEMPLATE} (example row: {EXAMPLE})."
         )
-    result, convert = ParsedFile(found[0]), found[2]
+    result, convert, problems = ParsedFile(found[0]), found[2], []
     for line, cells in rows:
         if not any(cells):
             continue
@@ -224,8 +225,11 @@ def parse(text: str) -> ParsedFile:
         except _Skip as exc:
             result.skipped[str(exc)] += 1
         except (ValueError, ArithmeticError) as exc:
-            # Importing the rest would give wrong totals without anyone noticing
-            raise InvalidInput(f"Line {line}: {exc or 'the row could not be read'}. Nothing was imported.") from None
+            problems.append(f"Line {line}: {exc or 'the row could not be read'}.")
         else:
             result.trades.append(trade)
+    if problems:
+        # Importing the rest would give wrong totals without anyone noticing
+        more = f" {len(problems) - MAX_PROBLEMS} more lines have problems." if len(problems) > MAX_PROBLEMS else ""
+        raise InvalidInput(f"{' '.join(problems[:MAX_PROBLEMS])}{more} Nothing was imported.")
     return result

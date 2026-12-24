@@ -2,7 +2,8 @@
 
 import asyncio
 import hashlib
-from collections import Counter
+import sqlite3
+from collections import Counter, defaultdict
 from datetime import date, datetime
 from decimal import Decimal
 from statistics import median
@@ -30,6 +31,9 @@ class ImportReport(BaseModel):
     format: str
     new_trades: int
     already_imported: int
+    possible_duplicates: int = Field(
+        description="Trades that match one from another file in time, coin, side, quantity and price. Left out unless you ask to keep them"
+    )
     first_trade: datetime | None
     last_trade: datetime | None
     assets: list[str]
@@ -86,7 +90,7 @@ class Journal:
     def __init__(self, storage: Storage, market: MarketData):
         self.storage, self.market = storage, market
 
-    async def load(self, path: str, confirm: bool) -> ImportReport:
+    async def load(self, path: str, confirm: bool, keep_possible_duplicates: bool = False) -> ImportReport:
         text = await asyncio.to_thread(read_file, path)
         parsed = await asyncio.to_thread(parse, text)
         # Exports often overlap, and one order can fill in identical parts, so equal rows are told apart by their count
@@ -99,6 +103,9 @@ class Journal:
             keyed[hashlib.sha256(f"{row}|{seen[row]}".encode()).hexdigest()] = t
         known = {r[0] for r in self.storage.db.execute("SELECT key FROM my_trades")}
         new = {k: t for k, t in keyed.items() if k not in known}
+        twins = self._twins(new, set(keyed))
+        if not keep_possible_duplicates:
+            new = {k: t for k, t in new.items() if k not in twins}
         values = await self._dollar_values(list(new.values()))
         times = [t.time for t in new.values()]
         if confirm and new:
@@ -113,16 +120,47 @@ class Journal:
         notes = [PRIVACY]
         if not confirm:
             notes.insert(0, "Preview only. Show this to the user, and import with confirm = true if they agree.")
+        if twins:
+            action = (
+                "kept as asked"
+                if keep_possible_duplicates
+                else "left out. If they are separate trades, import again with keep_possible_duplicates = true"
+            )
+            notes.append(f"{len(twins)} trades look the same as trades from another file, so they were {action}.")
         if parsed.skipped:
             notes.append(
                 "Skipped rows can include coins received or sent, so holdings may differ from your real balance."
             )
         return ImportReport(
-            imported=confirm, format=parsed.format, new_trades=len(new), already_imported=len(keyed) - len(new),
+            imported=confirm, format=parsed.format, new_trades=len(new), already_imported=len(keyed.keys() & known),
+            possible_duplicates=len(twins),
             first_trade=min(times, default=None), last_trade=max(times, default=None),
             assets=sorted({t.base for t in new.values()}), skipped=dict(parsed.skipped),
             without_dollar_value=sum(v[0] is None or v[1] is None for v in values), notes=notes,
         )  # fmt: skip
+
+    def _twins(self, new: dict[str, ImportedTrade], in_this_file: set[str]) -> set[str]:
+        """New trades that another file already brought in, written differently. Each stored trade accounts for one."""
+        stored: dict[tuple, list[sqlite3.Row]] = defaultdict(list)
+        for r in self.storage.db.execute("SELECT key, time, base, quote, side, quantity, price FROM my_trades"):
+            if r["key"] not in in_this_file:
+                stored[(r["base"], r["side"], Decimal(r["quantity"]).normalize())].append(r)
+
+        def same(r: sqlite3.Row, t: ImportedTrade) -> bool:
+            price = Decimal(r["price"])
+            return (
+                abs((datetime.fromisoformat(r["time"]) - t.time).total_seconds()) <= 1  # some exports drop fractions
+                and (r["quote"] == t.quote or {r["quote"], t.quote} <= DOLLARS)
+                and abs(price - t.price) <= price / 1000
+            )
+
+        found = set()
+        for key, t in new.items():
+            rows = stored.get((t.base, t.side, t.quantity.normalize()), [])
+            if match := next((r for r in rows if same(r, t)), None):
+                rows.remove(match)
+                found.add(key)
+        return found
 
     async def _closes(self, asset: str, oldest: date) -> dict[date, Decimal]:
         """Daily closing prices in dollars, or nothing if no venue has them."""

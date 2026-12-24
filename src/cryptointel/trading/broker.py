@@ -121,6 +121,11 @@ class Broker:
         fee_rate = Decimal(str(self.settings.fee_bps)) / 10_000
         levels = book.asks if side == "buy" else book.bids
         requested = to_quantity(amount / Decimal(str(levels[0].price))) if amount_is_usd else amount
+        held = self.ledger.account().positions.get(pair.base)
+        if side == "sell" and requested > (owned := held.quantity if held else ZERO):
+            raise OrderRejected(
+                f"Cannot sell {requested.normalize():f} {pair.base}: the account holds {owned.normalize():f}."
+            )
         filled, value = match(levels, requested, side, limit)
         if filled == 0:
             raise OrderRejected(f"The best {pair} price is {levels[0].price}, worse than the limit of {limit}.")

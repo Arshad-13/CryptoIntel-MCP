@@ -93,7 +93,7 @@ class Overview(BaseModel):
 
 class ScanRow(BaseModel):
     pair: str
-    price: float
+    last_close: float = Field(description="Close of the last finished candle, not the live price; see market_snapshot")
     trend: str
     rsi_14: float
     atr_pct: float
@@ -308,7 +308,7 @@ def create_server(app: App) -> MCPServer:
 
         async def row(pair: Pair) -> ScanRow:
             t = technical_report(await app.market.candles(pair, interval, 300))
-            return ScanRow(pair=t.pair, price=t.last_close, trend=t.trend, rsi_14=round(t.rsi_14, 1), atr_pct=round(t.atr_pct, 2),
+            return ScanRow(pair=t.pair, last_close=t.last_close, trend=t.trend, rsi_14=round(t.rsi_14, 1), atr_pct=round(t.atr_pct, 2),
                            volume_vs_average=round(t.volume_vs_average, 2),
                            distance_from_ema_50_pct=round((t.last_close / t.ema_50 - 1) * 100, 2))  # fmt: skip
 
@@ -342,7 +342,7 @@ def create_server(app: App) -> MCPServer:
         Walk-forward backtest of a long-or-flat strategy, with costs, compared with buy-and-hold and with random timing.
 
         Judge it by out_of_sample. in_sample_best is hindsight and always flatters. "trend" holds while the close is above
-        its average; on the 1d interval that is the rule analyze_market describes.
+        its 50-candle average; on the 1d interval that is exactly the rule of analyze_market and auto_paper_trade.
         """
         data = await app.market.candles(pair_of(symbol), interval, candles)
         return await asyncio.to_thread(backtest, data, strategy, fee_bps, slippage_bps, candles)
@@ -361,7 +361,7 @@ def create_server(app: App) -> MCPServer:
     async def watch_market(symbol: Symbol) -> Done:
         """Start streaming a pair's live Binance order book and trades. Read the result with live_metrics."""
         pair = pair_of(symbol)
-        await app.streams.start(pair)
+        (await app.streams.start(pair)).watched = True
         return Done(message=f"Watching {pair}. Anomaly detection needs about three minutes to learn what is normal.")
 
     @tool(LOCAL_READ)
@@ -429,9 +429,12 @@ def create_server(app: App) -> MCPServer:
 
     @tool(DESTRUCTIVE)
     async def delete_alert(alert_id: int) -> Done:
-        """Delete an alert rule."""
-        app.alerts.delete(alert_id)
-        return Done(message=f"Deleted alert {alert_id}.")
+        """Delete an alert rule. A stream that only this anomaly alert needed stops too."""
+        stopped = await app.alerts.delete(alert_id)
+        return Done(
+            message=f"Deleted alert {alert_id}."
+            + "".join(f" The {p} stream stopped, as nothing else used it." for p in stopped)
+        )
 
     # --- Paper trading ---
 
@@ -527,11 +530,13 @@ def create_server(app: App) -> MCPServer:
 
     @tool(DESTRUCTIVE)
     async def reset_paper_account(confirm: bool, starting_cash: float | None = None) -> Done:
-        """Delete all paper positions, orders and history, and start again. Ask the user before using this."""
+        """Delete all paper positions, their stops, orders and history, and start again. Ask the user before using this."""
         if not confirm:
             raise InvalidInput("Nothing was changed. Set confirm to true after the user agrees.")
+        gone = ", ".join(app.exits.active())
         app.ledger.reset(None if starting_cash is None else Decimal(str(starting_cash)))
-        return Done(message=f"New paper account with ${app.ledger.account().cash:,.2f}.")
+        stops = f" The stops on {gone} were deleted with their positions." if gone else ""
+        return Done(message=f"New paper account with ${app.ledger.account().cash:,.2f}.{stops}")
 
     # --- The user's own trades ---
 
@@ -539,14 +544,18 @@ def create_server(app: App) -> MCPServer:
     async def import_trades(
         path: Annotated[str, Field(description="Full path of a .csv file on this computer")],
         confirm: Annotated[bool, Field(description="False only previews. Ask the user before using true")] = False,
+        keep_possible_duplicates: Annotated[
+            bool, Field(description="Also import trades that look the same as ones from another file")
+        ] = False,
     ) -> ImportReport:
         """
         Read the user's real trades from a CSV export: Binance spot trade history, Kraken trades or Coinbase transactions.
 
         No exchange account is connected. Trades stay on this computer, but what you read from them goes to the AI
-        provider, so show the preview and its privacy note first. Importing the same file twice adds nothing.
+        provider, so show the preview and its privacy note first. Importing the same file twice adds
+        nothing, and trades that another file already contained are left out and counted.
         """
-        return await app.journal.load(path, confirm)
+        return await app.journal.load(path, confirm, keep_possible_duplicates)
 
     @tool(READ)
     async def my_trades_report() -> MyTradesReport:

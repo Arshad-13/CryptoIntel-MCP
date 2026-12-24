@@ -171,7 +171,7 @@ GENERIC = (
 
 @pytest.mark.parametrize("name,text,trades,realized,open_quantity", [
     ("Binance", BINANCE, 2, 4995 - 5 - 4000, {}),
-    ("template", GENERIC, 2, 5000 - 5 - 4004, {}),
+    ("Generic CSV", GENERIC, 2, 5000 - 5 - 4004, {}),
     # Sold 0.05 of 0.1 BTC bought for 4,060, then swapped 1 ETH of unknown cost into 0.05 BTC
     ("Coinbase", COINBASE, 3, 2490 - 2030, {"BTC": 0.1}),
     # DOGE was sold without a purchase, so there is no profit to report

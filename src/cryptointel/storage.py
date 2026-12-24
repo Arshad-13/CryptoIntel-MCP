@@ -58,6 +58,10 @@ MIGRATIONS = [
         checked_at TEXT NOT NULL
     );
     """,
+    """
+    ALTER TABLE exits ADD COLUMN looked_at TEXT;
+    ALTER TABLE exits ADD COLUMN error TEXT;
+    """,
 ]
 
 

@@ -20,7 +20,7 @@ from ..errors import InvalidInput
 from ..models import Candles
 from ..providers.exchanges import INTERVALS
 from .indicators import Series, ema, rsi
-from .trend import above_average
+from .trend import LENGTH, above_average
 
 StrategyName = Literal["trend", "ema_cross", "rsi_reversion", "breakout"]
 NDArrayBool = NDArray[np.bool_]
@@ -60,7 +60,7 @@ def _breakout(close: Series, lookback: int) -> Series:
 
 
 STRATEGIES: dict[str, tuple[Callable[..., Series], dict[str, list[int]]]] = {
-    "trend": (above_average, {"length": [20, 50, 100, 200]}),
+    "trend": (above_average, {"length": [LENGTH]}),  # the one rule that was tested, so nothing is chosen
     "ema_cross": (_ema_cross, {"fast": [10, 20, 50], "slow": [50, 100, 200]}),
     "rsi_reversion": (_rsi_reversion, {"buy_below": [20, 25, 30, 35], "sell_above": [50, 60, 70]}),
     "breakout": (_breakout, {"lookback": [20, 50, 100, 200]}),
@@ -190,7 +190,12 @@ def backtest(
     hold = performance(on(always, first, n), always[first:n], seconds)
     best = max((performance(on(p, 0, first), p[:first], seconds) for _, p in candidates), key=lambda x: x.sharpe)
     luck = random_timing(chosen[first:], opens[first : n + 2], cost)
-    split = f"Of {len(rows)} candles, the first {first} only choose parameters; results cover the other {len(rows) - first}."
+    split = (
+        f"Of {len(rows)} candles, the first {first} only choose parameters; results cover the other {len(rows) - first}."
+        if len(candidates) > 1
+        else f"The rule is fixed. Results still cover only the last {len(rows) - first} of {len(rows)} candles, to compare with other "
+        "strategies."
+    )
     short = (
         [f"{data.venue} returned {len(rows)} of the {requested} requested candles."]
         if len(rows) < (requested or 0)

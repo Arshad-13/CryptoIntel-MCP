@@ -79,7 +79,8 @@ Ask your assistant to import the file by its full path. It shows a preview first
 | Anything else | A CSV with the header `time,pair,side,quantity,price,fee,fee_asset` |
 
 Example row: `2026-01-31 14:05:00,BTC/USDT,buy,0.01,43000,0.43,USDT`. Times are UTC. Sales are matched first in, first out.
-Deposits, withdrawals, staking rewards and margin trades are skipped and counted. The formats follow published
+Deposits, withdrawals, staking rewards and margin trades are skipped and counted. If two files contain the same trade, it is
+imported once. The formats follow published
 descriptions of the exports; if yours is refused, please open an issue with the header line only.
 
 ## Settings
