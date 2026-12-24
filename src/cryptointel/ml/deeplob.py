@@ -33,7 +33,7 @@ class DeepLOB:
         try:
             import onnxruntime
         except ImportError:
-            raise CryptoIntelError("DeepLOB needs the 'ml' extra: install cryptointel-mcp[ml].") from None
+            raise CryptoIntelError("DeepLOB needs the 'ml' extra: install cryptointel[ml].") from None
         folder = resources.files(__package__)
         scaler = json.loads(folder.joinpath("deeplob_scaler.json").read_text())
         self.mean, self.std = np.array(scaler["mean"]), np.array(scaler["std"])

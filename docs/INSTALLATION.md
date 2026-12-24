@@ -13,8 +13,11 @@ To run from a clone instead:
 ```bash
 git clone https://github.com/Arshad-13/CryptoIntel-MCP
 cd CryptoIntel-MCP
-uv run cryptointel-mcp
+uv run cryptointel
 ```
+
+To use the newest unreleased code, replace `uvx cryptointel` with
+`uvx --from git+https://github.com/Arshad-13/CryptoIntel-MCP cryptointel`.
 
 The server waits silently for a client. That is normal.
 

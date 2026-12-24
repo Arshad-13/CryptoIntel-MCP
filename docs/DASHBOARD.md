@@ -3,7 +3,7 @@
 A read-only page showing the paper account: equity over time, holdings, orders, alerts and the signal track record.
 
 ```bash
-uvx --from "cryptointel-mcp[dashboard] @ git+https://github.com/Arshad-13/CryptoIntel-MCP" cryptointel-dashboard
+uvx --from "cryptointel[dashboard]" cryptointel-dashboard
 ```
 
 It opens at http://localhost:8501 and refreshes every 15 seconds. It reads the same database as the MCP server, so if you
