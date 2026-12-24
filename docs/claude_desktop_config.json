@@ -2,7 +2,7 @@
   "mcpServers": {
     "cryptointel": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/Arshad-13/CryptoIntel-MCP", "cryptointel-mcp"]
+      "args": ["cryptointel"]
     }
   }
 }

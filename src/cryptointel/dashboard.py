@@ -123,7 +123,7 @@ def main() -> None:
     try:
         import streamlit  # noqa: F401
     except ImportError:
-        sys.exit("The dashboard needs its extra: install cryptointel-mcp[dashboard].")
+        sys.exit("The dashboard needs its extra: install cryptointel[dashboard].")
     sys.exit(subprocess.call([sys.executable, "-m", "streamlit", "run", __file__, *sys.argv[1:]]))
 
 

@@ -43,4 +43,4 @@ jobs:
       - name: Start the server from the built wheel
         run: |
           echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' \
-            | uvx --from dist/*.whl cryptointel-mcp | grep -q '"CryptoIntel"'
+            | uvx --from dist/*.whl cryptointel | grep -q '"CryptoIntel"'

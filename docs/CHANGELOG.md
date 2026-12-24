@@ -2,12 +2,12 @@
 
 All notable changes to the Market Intelligence MCP Server project.
 
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-24
 
 A rewrite. The 1.x server could not start on a fresh install, and several of its tools returned wrong results.
 
 ### Changed
-- Install and run with `uvx`; the entry point is `cryptointel-mcp`, not `market_server.py`.
+- Install and run with `uvx`; the package and command are called `cryptointel`, replacing `market_server.py`.
 - Tools fetch their own data from a symbol instead of taking pasted order books. All tools are new or renamed; see `API.md`.
 - Paper orders fill against the live order book. A caller can set a limit, but no longer the fill price.
 - The paper account is stored on disk and starts with $100,000. Positions from 1.x were only in memory and do not carry over.

@@ -124,7 +124,7 @@ def create_server(app: App) -> MCPServer:
         async with app.running():
             yield
 
-    server = MCPServer("CryptoIntel", instructions=INSTRUCTIONS, version=version("cryptointel-mcp"), lifespan=lifespan,
+    server = MCPServer("CryptoIntel", instructions=INSTRUCTIONS, version=version("cryptointel"), lifespan=lifespan,
                        log_level="WARNING")  # fmt: skip
 
     def tool(annotations: ToolAnnotations) -> Callable[[Callable[..., Awaitable[Any]]], None]:

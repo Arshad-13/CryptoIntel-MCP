@@ -11,7 +11,7 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/).
 **Claude Code**
 
 ```bash
-claude mcp add cryptointel -- uvx --from git+https://github.com/Arshad-13/CryptoIntel-MCP cryptointel-mcp
+claude mcp add cryptointel -- uvx cryptointel
 ```
 
 **Claude Desktop**: open Settings > Developer > Edit Config and add this entry inside `mcpServers`. Keep any servers
@@ -20,11 +20,11 @@ that are already there. Then restart Claude Desktop.
 ```json
 "cryptointel": {
   "command": "uvx",
-  "args": ["--from", "git+https://github.com/Arshad-13/CryptoIntel-MCP", "cryptointel-mcp"]
+  "args": ["cryptointel"]
 }
 ```
 
-More options, settings and troubleshooting: [docs/INSTALLATION.md](docs/INSTALLATION.md).
+More options, settings and troubleshooting: [docs/INSTALLATION.md](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/INSTALLATION.md).
 
 ## What you can ask
 
@@ -46,9 +46,9 @@ More options, settings and troubleshooting: [docs/INSTALLATION.md](docs/INSTALLA
 | Live streams | Order flow, taker share, VPIN, and anomalies judged against each pair's own recent behaviour |
 | Alerts | Price, 24 h move, funding and anomalies, with an optional Discord or Slack webhook |
 | Paper trading | Fills walk the live order book. Average-cost accounting, position and daily loss limits, and a halt switch |
-| Dashboard | A local page showing the same account: `uvx --from "cryptointel-mcp[dashboard] @ git+https://github.com/Arshad-13/CryptoIntel-MCP" cryptointel-dashboard` |
+| Dashboard | A local page showing the same account: `uvx --from "cryptointel[dashboard]" cryptointel-dashboard` |
 
-All tools and their arguments: [docs/API.md](docs/API.md).
+All tools and their arguments: [docs/API.md](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/API.md).
 
 ## Limits you should know
 
@@ -56,8 +56,8 @@ All tools and their arguments: [docs/API.md](docs/API.md).
 - Alerts, streams and signal scoring only work while the server is running, which normally means while your MCP client is open.
 - Live streams use Binance only, which is unavailable in some countries. The other tools then use Kraken or Coinbase.
 - Paper fills cannot model your own effect on the market or a queue of resting limit orders.
-- A DeepLOB neural network is included but off by default. [docs/MODEL.md](docs/MODEL.md) explains why, with measurements.
+- A DeepLOB neural network is included but off by default. [docs/MODEL.md](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/MODEL.md) explains why, with measurements.
 
 ## Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Licensed under [MIT](LICENSE).
+See [CONTRIBUTING.md](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/CONTRIBUTING.md) and [docs/ARCHITECTURE.md](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/ARCHITECTURE.md). Licensed under [MIT](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/LICENSE).
