@@ -1,0 +1,18 @@
+name: Live API check
+on:
+  schedule: [{ cron: "17 6 * * *" }]
+  workflow_dispatch:
+permissions: { contents: read }
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Binance refuses requests from US data centres, where GitHub's runners are
+      CRYPTOINTEL_VENUES: '["kraken", "coinbase"]'
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked --all-extras
+      - run: uv run python scripts/check_providers.py

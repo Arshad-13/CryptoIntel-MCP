@@ -1,133 +1,51 @@
-# Market Intelligence MCP Server - Installation Guide
+# Installation and settings
 
-## Prerequisites
+## Requirements
 
-- **Python 3.10+** (Python 3.13 recommended)
-- **Windows/Mac/Linux**
-- **Claude Desktop** (for MCP integration)
+[uv](https://docs.astral.sh/uv/getting-started/installation/), which also fetches Python 3.11 or newer if you do not have it.
 
----
+Follow the two-step setup in the [README](../README.md#install). A complete example file for Claude Desktop is in
+[claude_desktop_config.json](claude_desktop_config.json). **Merge it into your existing file; replacing the whole file
+would remove your other servers.**
 
-## Installation Steps
-
-### 1. Clone the Repository
+To run from a clone instead:
 
 ```bash
-git clone https://github.com/Arshad-13/CryptoIntel-MCP.git
+git clone https://github.com/Arshad-13/CryptoIntel-MCP
 cd CryptoIntel-MCP
+uv run cryptointel-mcp
 ```
 
-### 2. Create Virtual Environment
+The server waits silently for a client. That is normal.
 
-**Windows:**
-```bash
-python -m venv venv
-venv\Scripts\activate
-```
+## Settings
 
-**Mac/Linux:**
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
+All settings are optional. Set them under `env` in your client's configuration, or in a `.env` file in the data folder.
 
-### 3. Install Dependencies
+| Variable | Default | Meaning |
+|---|---|---|
+| `CRYPTOINTEL_DATA_DIR` | see below | Where the account, alerts and signal log are stored |
+| `CRYPTOINTEL_VENUES` | `["binance", "kraken", "coinbase"]` | Exchanges, in order of preference |
+| `CRYPTOINTEL_DEFAULT_QUOTE` | `USDT` | Quote currency when you name only an asset |
+| `CRYPTOINTEL_STARTING_CASH` | `100000` | Cash for a new paper account |
+| `CRYPTOINTEL_FEE_BPS` | `10` | Trading fee, in hundredths of a percent |
+| `CRYPTOINTEL_MAX_ORDER_USD` | `25000` | Largest single buy |
+| `CRYPTOINTEL_MAX_ASSET_FRACTION` | `0.25` | Largest share of equity in one asset |
+| `CRYPTOINTEL_MAX_DAILY_LOSS_FRACTION` | `0.05` | Daily loss at which buying stops |
+| `CRYPTOINTEL_ALERT_INTERVAL_SECONDS` | `30` | How often alerts are checked |
+| `CRYPTOINTEL_ALERT_WEBHOOK_URL` | none | Discord or Slack webhook that receives fired alerts |
+| `CRYPTOINTEL_COINGECKO_API_KEY` | none | Raises CoinGecko's rate limit |
+| `CRYPTOINTEL_ETHERSCAN_API_KEY` | none | Raises Etherscan's rate limit; without it, gas prices sometimes fail |
+| `CRYPTOINTEL_ENABLE_DEEPLOB` | `false` | Turns on the experimental model. Needs the `ml` extra |
 
-```bash
-pip install -r requirements.txt
-```
-
-**Core dependencies:**
-- `mcp[cli]` - Model Context Protocol framework
-- `httpx` - HTTP client for exchange APIs
-- `streamlit` - Interactive dashboard
-- `plotly` - Data visualization
-- `websockets` - Real-time streaming
-- `aiosqlite` - Async database
-- `onnxruntime` - ML model inference
-
----
-
-## Configuration
-
-### Environment Variables
-
-Create a `.env` file in the project root:
-
-```env
-# Optional: API keys for extended functionality
-CRYPTO_API_KEY=your_coingecko_api_key
-```
-
-### Claude Desktop Integration
-
-1. **Copy configuration:**
-   ```bash
-   cp docs/claude_desktop_config.json %APPDATA%\Claude\claude_desktop_config.json
-   ```
-
-2. **Edit paths** in the config file to match your installation
-
-3. **Restart Claude Desktop**
-
----
-
-## Verify Installation
-
-### Test Core Tools
-
-```bash
-python -c "import asyncio; from tools.exchange_tools import fetch_orderbook; print(asyncio.run(fetch_orderbook('BTC/USDT', 'binance', 5)))"
-```
-
-**Expected output:**
-```json
-{
-  "exchange": "binance",
-  "symbol": "BTC/USDT",
-  "bids": [[88360.79, 0.5], ...],
-  "asks": [[88360.80, 0.3], ...]
-}
-```
-
-### Launch Dashboard
-
-```bash
-streamlit run dashboard.py
-```
-
-Open http://localhost:8501
-
----
+The data folder is `%LOCALAPPDATA%\cryptointel` on Windows, `~/Library/Application Support/cryptointel` on macOS and
+`~/.local/share/cryptointel` on Linux. Delete it to remove everything the server has stored.
 
 ## Troubleshooting
 
-### Issue: Claude Desktop won't connect
-
-**Solution:**
-- Verify `claude_desktop_config.json` has correct paths
-- Check MCP server starts without errors
-- Restart Claude Desktop completely
-
-### Issue: Exchange API errors
-
-**Solution:**
-- Check internet connection
-- APIs use direct HTTP (no firewall rules needed)
-- Try different exchange: `fetch_orderbook('BTC/USDT', 'kraken')`
-
-### Issue: Dashboard errors
-
-**Solution:**
-```bash
-pip install --upgrade -r requirements.txt
-streamlit cache clear
-```
-
----
-
-## Next Steps
-
-- Read [API Documentation](API.md)
-- Explore [Dashboard Usage](DASHBOARD.md)
-- Review [Architecture](ARCHITECTURE.md)
+- **The server does not appear in Claude Desktop.** Use the full path to `uvx` as `command` (`where uvx` on Windows,
+  `which uvx` elsewhere), then restart the app completely.
+- **Installing fails with a certificate error.** Antivirus or company software is probably inspecting HTTPS. Add
+  `"--native-tls"` as the first argument so that uv trusts your system's certificates. The server itself already does.
+- **Binance is unavailable.** It blocks some countries. Set `CRYPTOINTEL_VENUES` to `["kraken", "coinbase"]`.
+  Live streams and derivatives data need Binance and will not work.
