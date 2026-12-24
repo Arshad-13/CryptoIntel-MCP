@@ -46,7 +46,8 @@ async def notify_test(app: App) -> int:
 
 def client_configs() -> dict[str, Path]:
     """Every place where Claude Desktop may keep its settings. The Microsoft Store version uses a private folder."""
-    home, found = Path.home(), {}
+    home = Path.home()
+    found: dict[str, Path] = {}
     if sys.platform == "win32":
         name = Path("Claude") / "claude_desktop_config.json"
         found["Claude Desktop"] = Path(os.environ.get("APPDATA", home / "AppData/Roaming")) / name

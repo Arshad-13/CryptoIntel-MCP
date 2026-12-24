@@ -179,7 +179,9 @@ def test_schedule_files_are_valid():
 
 def test_schedule_refuses_a_temporary_copy(monkeypatch, tmp_path):
     assert schedule.is_temporary(r"C:\Users\a\AppData\Local\uv\cache\archive-v0\abc")
+    assert schedule.is_temporary("/home/a/.cache/uv/archive-v0/abc")
     assert not schedule.is_temporary(r"C:\Users\a\AppData\Roaming\uv\tools\cryptointel")
+    assert not schedule.is_temporary("/home/a/.local/share/uv/tools/cryptointel")
     monkeypatch.setattr(schedule, "is_temporary", lambda prefix: True)
     with pytest.raises(InvalidInput, match="uv tool install"):
         schedule.install(5, tmp_path)

@@ -19,7 +19,7 @@ def _run(*command: str) -> subprocess.CompletedProcess[str]:
 
 def is_temporary(prefix: str) -> bool:
     """uvx runs from uv's cache, which `uv cache clean` deletes. A scheduled job there would stop working one day."""
-    parts = {p.lower() for p in Path(prefix).parts}
+    parts = prefix.lower().replace("\\", "/").split("/")
     return any(p.startswith(("archive-v", "environments-v", "builds-v")) for p in parts)
 
 
