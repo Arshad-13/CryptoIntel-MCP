@@ -50,7 +50,7 @@ async def test_prompts_only_name_real_tools(connect):
         for prompt in (await client.list_prompts()).prompts:
             text = (await client.get_prompt(prompt.name)).messages[0].content.text
             mentioned = {w.strip(".,") for w in text.split() if "_" in w}
-            assert mentioned - {"out_of_sample", "buy_and_hold"} <= names
+            assert mentioned - {"out_of_sample", "buy_and_hold", "beats_random_timing_pct"} <= names
 
 
 async def test_market_tools_on_recorded_data(connect):

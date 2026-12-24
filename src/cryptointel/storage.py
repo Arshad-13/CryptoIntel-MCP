@@ -39,6 +39,12 @@ MIGRATIONS = [
     );
     CREATE INDEX signals_open ON signals (pair, time) WHERE return_pct IS NULL;
     """,
+    """
+    CREATE TABLE decisions (
+        id INTEGER PRIMARY KEY, time TEXT NOT NULL, pair TEXT NOT NULL, outcome TEXT NOT NULL,
+        explanation TEXT NOT NULL, price REAL NOT NULL, trend TEXT NOT NULL, usd REAL, order_id INTEGER
+    );
+    """,
 ]
 
 

@@ -20,11 +20,13 @@ from ..errors import InvalidInput
 from ..models import Candles
 from ..providers.exchanges import INTERVALS
 from .indicators import Series, ema, rsi
+from .trend import above_average
 
-StrategyName = Literal["ema_cross", "rsi_reversion", "breakout"]
+StrategyName = Literal["trend", "ema_cross", "rsi_reversion", "breakout"]
 NDArrayBool = NDArray[np.bool_]
 FOLDS = 4
 MIN_CANDLES = 500
+RANDOM_RUNS = 500
 
 
 def _ema_cross(close: Series, fast: int, slow: int) -> Series:
@@ -54,6 +56,7 @@ def _breakout(close: Series, lookback: int) -> Series:
 
 
 STRATEGIES: dict[str, tuple[Callable[..., Series], dict[str, list[int]]]] = {
+    "trend": (above_average, {"length": [20, 50, 100, 200]}),
     "ema_cross": (_ema_cross, {"fast": [10, 20, 50], "slow": [50, 100, 200]}),
     "rsi_reversion": (_rsi_reversion, {"buy_below": [20, 25, 30, 35], "sell_above": [50, 60, 70]}),
     "breakout": (_breakout, {"lookback": [20, 50, 100, 200]}),
@@ -92,6 +95,10 @@ class BacktestReport(BaseModel):
     in_sample_best: Performance = Field(
         description="Best parameters in hindsight on the training data. Expect this to flatter"
     )
+    beats_random_timing_pct: float | None = Field(
+        description="Share of random timings, with the same trades and time invested, that had a lower Sharpe ratio. "
+        "Below 95 the timing may be luck"
+    )
     folds: list[FoldResult]
     verdict: str
     caveats: list[str]
@@ -116,6 +123,25 @@ def performance(net: Series, position: Series, seconds: int) -> Performance:
         max_drawdown_pct=float((1 - equity / np.maximum.accumulate(equity)).max()) * 100,
         round_trips=int((np.diff(position, prepend=0.0) > 0).sum()), time_invested_pct=float(position.mean()) * 100,
     )  # fmt: skip
+
+
+def random_timing(position: Series, opens: Series, cost: float, runs: int = RANDOM_RUNS) -> float | None:
+    """
+    Percentage of random timings that the strategy beats. Each run shifts the same positions in time, which keeps the
+    trades, their lengths and the time invested, and removes only the timing.
+    """
+    n = len(position)
+    if position.min() == position.max():
+        return None
+    price = opens[2 : n + 2] / opens[1 : n + 1] - 1
+
+    def ratio(held: Series) -> float:
+        net = held * price - cost * np.abs(np.diff(held, prepend=0.0))
+        return float(net.mean() / net.std()) if net.std() > 0 else 0.0
+
+    shifts = np.random.default_rng(0).integers(1, n, size=runs)
+    actual = ratio(position)
+    return float(np.mean([ratio(np.roll(position, k)) < actual for k in shifts])) * 100
 
 
 def _grid(options: dict[str, list[int]]) -> list[dict[str, int]]:
@@ -159,6 +185,7 @@ def backtest(
     always = np.ones(n + 2)
     hold = performance(on(always, first, n), always[first:n], seconds)
     best = max((performance(on(p, 0, first), p[:first], seconds) for _, p in candidates), key=lambda x: x.sharpe)
+    luck = random_timing(chosen[first:], opens[first : n + 2], cost)
     split = f"Of {len(rows)} candles, the first {first} only choose parameters; results cover the other {len(rows) - first}."
     short = (
         [f"{data.venue} returned {len(rows)} of the {requested} requested candles."]
@@ -169,17 +196,19 @@ def backtest(
         candles_used=len(rows), history_start=rows[0].open_time, training_candles=first, tested_candles=len(rows) - first,
         pair=data.pair, venue=data.venue, interval=data.interval, strategy=strategy, start=rows[first].open_time,
         end=rows[-1].open_time, cost_per_side_bps=fee_bps + slippage_bps, out_of_sample=out, buy_and_hold=hold,
-        in_sample_best=best, folds=folds, verdict=_verdict(out, hold),
+        in_sample_best=best, folds=folds, beats_random_timing_pct=luck, verdict=_verdict(out, hold, luck),
         caveats=[split, *short, *data.notes, "Past results do not predict future results.",
                  "One market period is one sample; try other periods, pairs and intervals before trusting it."],
     )  # fmt: skip
 
 
-def _verdict(out: Performance, hold: Performance) -> str:
+def _verdict(out: Performance, hold: Performance, luck: float | None) -> str:
     if out.round_trips < 20:
         return f"Inconclusive: only {out.round_trips} trades out of sample."
     if out.total_return_pct <= 0:
         return "Lost money out of sample after costs."
     if out.sharpe <= hold.sharpe:
         return "Made money, but buy-and-hold was better for the risk taken."
-    return "Beat buy-and-hold on risk-adjusted return in this period."
+    if luck is None or luck < 95:
+        return "Better than buy-and-hold for the risk taken, but random timing often did as well, so it may be luck."
+    return "Beat buy-and-hold for the risk taken, and at least 95% of random timings, in this one period."

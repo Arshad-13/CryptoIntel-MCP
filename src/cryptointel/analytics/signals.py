@@ -1,13 +1,12 @@
 """
-A transparent rule-based market view, and a log that measures how such views turn out.
+What can honestly be said about an asset: its slow trend, how large its bad weeks are, and context.
 
-This is a weighted checklist, not a trained model. `strength` says how strongly the factors agree; it is
-not a probability. The track record is the only evidence of whether it is any good.
+Earlier versions added up six factors into "buy" or "sell". On seven years of history that had no usable edge
+(docs/EVIDENCE.md), so indicators, order book, funding and sentiment are now shown as context and never as votes.
 """
 
 import asyncio
 from datetime import datetime, timedelta
-from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -19,32 +18,26 @@ from ..storage import Storage
 from ..symbols import Pair
 from .indicators import TechnicalReport, technical_report
 from .microstructure import BookMetrics, book_metrics
+from .trend import HISTORY, LossProfile, Trend, loss_profile, trend
 
-Direction = Literal["buy", "sell", "hold"]
-THRESHOLD = 0.35
-HORIZON = timedelta(hours=4)
-SOURCE = "checklist-v1"
-
-
-class Factor(BaseModel):
-    name: str
-    score: float = Field(ge=-1, le=1, description="-1 bearish to 1 bullish")
-    weight: float
-    reason: str
+HORIZON = timedelta(days=7)
+SOURCE = "trend-50d"
+MIN_SCORED = 1000  # a 53% hit rate needs about 1,700 independent calls to tell from luck
+CROWDED_FUNDING_PCT = 0.03
 
 
 class MarketView(BaseModel):
     pair: str
     venue: str
     price: float
-    direction: Direction
-    strength: float = Field(description="-1 to 1 agreement between factors. Not a probability")
-    method: str = "Weighted rule-based checklist; not a trained model"
-    factors: list[Factor]
-    technicals: TechnicalReport
-    book: BookMetrics
-    derivatives: Derivatives | None
-    sentiment: Sentiment | None
+    summary: str
+    trend: Trend
+    losses: LossProfile | None = Field(description="How much holding this asset has lost in bad days and weeks")
+    cautions: list[str] = Field(description="What argues against relying on the trend right now")
+    technicals: TechnicalReport | None = Field(description="Context only. These did not predict direction in our tests")
+    book: BookMetrics = Field(description="Context only. Fades within seconds")
+    derivatives: Derivatives | None = Field(description="Context only")
+    sentiment: Sentiment | None = Field(description="Context only. Betting against extremes lost money in our tests")
     unavailable: list[str]
 
 
@@ -52,58 +45,53 @@ class TrackRecord(BaseModel):
     source: str
     scored: int
     waiting: int
-    hit_rate_pct: float | None = Field(description="Share of buy/sell views where price moved the predicted way")
-    average_return_pct: float | None = Field(description="Average move in the predicted direction, before costs")
+    hit_rate_pct: float | None = Field(description="Share of views where price then moved the way of the trend")
+    average_return_pct: float | None = Field(description="Average move in the direction of the trend, before costs")
     baseline_up_rate_pct: float | None = Field(description="How often price simply rose over the same periods")
     horizon_hours: float
     verdict: str
 
 
-def _clip(value: float) -> float:
-    return max(-1.0, min(1.0, value))
+def describe(pair: Pair, now: Trend) -> str:
+    if now.state == "unknown" or now.distance_pct is None:
+        return f"{pair} has too little daily history to judge its slow trend."
+    return (
+        f"{pair} has closed {now.state} its 50-day average for {now.days_in_state} days in a row, "
+        f"{abs(now.distance_pct):.1f}% {now.state} it at the last close. This describes the trend; it is not a forecast."
+    )
 
 
-def score(tech: TechnicalReport, book: BookMetrics, derivatives: Derivatives | None,
-          sentiment: Sentiment | None) -> list[Factor]:  # fmt: skip
-    gap = (tech.ema_20 - tech.ema_50) / tech.atr_14 if tech.atr_14 else 0.0
-    factors = [
-        Factor(name="trend", weight=0.35, score=_clip(gap), reason=f"EMA 20 is {abs(gap):.1f} ATR {'above' if gap >= 0 else 'below'} EMA 50 on {tech.interval} candles; "
-                      f"trend across all averages: {tech.trend}"),
-        Factor(name="momentum", weight=0.25, score=_clip(tech.macd_histogram / tech.atr_14 * 4) if tech.atr_14 else 0,
-               reason=f"MACD histogram {tech.macd_histogram:+.4g}"),
-        Factor(name="stretch", weight=0.15, score=_clip((50 - tech.rsi_14) / 20) if abs(tech.rsi_14 - 50) > 20 else 0,
-               reason=f"RSI {tech.rsi_14:.0f}; beyond 30 or 70 counts against the move"),
-        Factor(name="order_book", weight=0.05, score=_clip(book.top_5_weighted_imbalance),
-               reason=f"Weighted imbalance of the top 5 levels {book.top_5_weighted_imbalance:+.2f}; fades within seconds, so it weighs little"),
-    ]  # fmt: skip
-    if derivatives:
-        rate = derivatives.funding_rate_avg_pct
-        factors.append(Factor(name="funding", weight=0.1, score=_clip(-rate / 0.05) if abs(rate) > 0.02 else 0,
-                              reason=f"Average funding {rate:+.4f}%; a crowded side counts against it"))  # fmt: skip
-    if sentiment:
-        value = sentiment.value
-        factors.append(Factor(name="sentiment", weight=0.1, score=_clip((50 - value) / 50) if not 25 <= value <= 75 else 0,
-                              reason=f"Fear & Greed {value} ({sentiment.label}); extremes are read as contrarian"))  # fmt: skip
-    return factors
-
-
-def combine(factors: list[Factor]) -> tuple[Direction, float]:
-    strength = sum(f.score * f.weight for f in factors) / sum(f.weight for f in factors)
-    return ("buy" if strength >= THRESHOLD else "sell" if strength <= -THRESHOLD else "hold"), round(strength, 3)
+def cautions(now: Trend, losses: LossProfile | None, futures: Derivatives | None) -> list[str]:
+    out = []
+    if losses:
+        out.append(
+            f"In a bad week (1 in 20) this asset lost {losses.bad_week_pct:.0f}% or more; its worst week lost "
+            f"{losses.worst_week_pct:.0f}%."
+        )
+    if now.distance_pct is not None and losses and abs(now.distance_pct) < losses.bad_day_pct:
+        out.append("The price is close enough to the average that one ordinary bad or good day can flip the trend.")
+    if now.days_in_state is not None and now.days_in_state <= 3:
+        out.append("The trend only just changed. Many such changes reverse within days.")
+    if futures and futures.funding_rate_avg_pct >= CROWDED_FUNDING_PCT:
+        out.append(
+            f"Futures traders pay {futures.funding_rate_avg_pct:.3f}% per period to be long. Crowded positions can make "
+            "falls sharper."
+        )
+    return out
 
 
 class Analyst:
     def __init__(self, market: MarketData, reference: Reference, storage: Storage):
         self.market, self.reference, self.storage = market, reference, storage
 
-    async def view(self, pair: Pair, interval: str = "1h") -> MarketView:
-        candles, book, derivatives, sentiment = await asyncio.gather(
-            self.market.candles(pair, interval, 300), self.market.book(pair, 100),
+    async def view(self, pair: Pair, interval: str = "1d") -> MarketView:
+        daily, book, derivatives, sentiment = await asyncio.gather(
+            self.market.candles(pair, "1d", HISTORY), self.market.book(pair, 100),
             self.reference.derivatives(pair), self.reference.sentiment(), return_exceptions=True,
         )  # fmt: skip
         # Candles and the book are essential; the rest is context and may be missing
-        if isinstance(candles, BaseException):
-            raise candles
+        if isinstance(daily, BaseException):
+            raise daily
         if isinstance(book, BaseException):
             raise book
         unavailable = []
@@ -115,28 +103,34 @@ class Analyst:
         futures = derivatives if isinstance(derivatives, Derivatives) else None
         mood = sentiment if isinstance(sentiment, Sentiment) else None
 
-        tech, metrics = technical_report(candles), book_metrics(book)
-        factors = score(tech, metrics, futures, mood)
-        direction, strength = combine(factors)
-        if interval == "1h":
-            self.log(pair, SOURCE, direction, strength, metrics.mid, HORIZON)
+        losses = tech = None
+        try:
+            losses = loss_profile(daily)
+        except ProviderError as exc:
+            unavailable.append(f"losses: {exc}")
+        try:
+            tech = technical_report(daily if interval == "1d" else await self.market.candles(pair, interval, 300))
+        except ProviderError as exc:
+            unavailable.append(f"technicals: {exc}")
+        now, metrics = trend(daily), book_metrics(book)
+        if now.state != "unknown":
+            self.log(pair, SOURCE, "up" if now.state == "above" else "down", metrics.mid, HORIZON)
         return MarketView(
-            pair=str(pair), venue=book.venue, price=metrics.mid, direction=direction, strength=strength, factors=factors,
-            technicals=tech, book=metrics, derivatives=futures, sentiment=mood, unavailable=unavailable,
+            pair=str(pair), venue=book.venue, price=metrics.mid, summary=describe(pair, now), trend=now, losses=losses,
+            cautions=cautions(now, losses, futures), technicals=tech, book=metrics, derivatives=futures, sentiment=mood,
+            unavailable=unavailable,
         )  # fmt: skip
 
-    def log(
-        self, pair: Pair, source: str, direction: Direction, strength: float, price: float, horizon: timedelta
-    ) -> None:
-        """At most one entry per pair, source and hour, so repeated questions do not inflate the record."""
+    def log(self, pair: Pair, source: str, direction: str, price: float, horizon: timedelta) -> None:
+        """At most one entry per pair, source and day, so repeated questions do not inflate the record."""
         now = utcnow()
         with self.storage.transaction() as db:
             recent = db.execute("SELECT 1 FROM signals WHERE pair = ? AND source = ? AND time > ?",
-                                (str(pair), source, (now - timedelta(hours=1)).isoformat())).fetchone()  # fmt: skip
+                                (str(pair), source, (now - timedelta(days=1)).isoformat())).fetchone()  # fmt: skip
             if recent is None:
                 db.execute(
                     "INSERT INTO signals (time, pair, source, direction, strength, price, horizon_seconds) VALUES (?,?,?,?,?,?,?)",
-                    (now.isoformat(), str(pair), source, direction, strength, price, int(horizon.total_seconds())),
+                    (now.isoformat(), str(pair), source, direction, 0, price, int(horizon.total_seconds())),
                 )
 
     async def score_due(self) -> int:
@@ -146,20 +140,24 @@ class Analyst:
         by_pair: dict[str, list] = {}
         for row in rows:
             due = datetime.fromisoformat(row["time"]) + timedelta(seconds=row["horizon_seconds"])
-            if due + timedelta(minutes=5) <= now:  # the 5-minute candle covering `due` must have closed
+            if due + timedelta(minutes=5) <= now:  # the candle covering `due` must have closed
                 by_pair.setdefault(row["pair"], []).append((row, due))
         for name, due_rows in by_pair.items():
             base, quote = name.split("/")
             oldest = min(due for _, due in due_rows)
-            wanted = int((now - oldest).total_seconds() // 300) + 2
+            # 5-minute candles reach back 17 days; for anything older hourly ones are close enough
+            minutes = 5 if now - oldest < timedelta(days=16) else 60
+            wanted = int((now - oldest).total_seconds() // (minutes * 60)) + 2
             try:
-                data = await self.market.candles(Pair(base, quote), "5m", min(wanted, 5000))
+                data = await self.market.candles(
+                    Pair(base, quote), f"{minutes}m" if minutes == 5 else "1h", min(wanted, 5000)
+                )
             except ProviderError:
                 continue
             closes = {c.open_time: c.close for c in data.candles}
             with self.storage.transaction() as db:
                 for row, due in due_rows:
-                    start = due.replace(minute=due.minute - due.minute % 5, second=0, microsecond=0)
+                    start = due.replace(minute=due.minute - due.minute % minutes, second=0, microsecond=0)
                     if start in closes:
                         change = (closes[start] / row["price"] - 1) * 100
                         db.execute("UPDATE signals SET return_pct = ? WHERE id = ?", (change, row["id"]))
@@ -177,14 +175,15 @@ class Analyst:
                 "SELECT direction, return_pct FROM signals WHERE source = ? AND direction != 'hold'", (source,)
             ).fetchall()
             done = [(r["direction"], r["return_pct"]) for r in rows if r["return_pct"] is not None]
-            gains = [move if side == "buy" else -move for side, move in done]
+            gains = [move if side in ("up", "buy") else -move for side, move in done]
             n = len(done)
             records.append(TrackRecord(
                 source=source, scored=n, waiting=len(rows) - n, horizon_hours=horizon / 3600,
                 hit_rate_pct=100 * sum(g > 0 for g in gains) / n if n else None,
                 average_return_pct=sum(gains) / n if n else None,
                 baseline_up_rate_pct=100 * sum(m > 0 for _, m in done) / n if n else None,
-                verdict="Too few results to judge; at least 100 are needed." if n < 100
-                else "Compare the hit rate with the baseline and the average return with trading costs.",
+                verdict=f"Too few results to judge: {n} of at least {MIN_SCORED}. See docs/EVIDENCE.md for the test on past prices."
+                if n < MIN_SCORED
+                else "Compare the hit rate with the baseline, and the average return with trading costs.",
             ))  # fmt: skip
         return records

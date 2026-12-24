@@ -115,7 +115,7 @@ class Ledger:
         if not (cash.is_finite() and ZERO < cash <= Decimal(10**12)):
             raise InvalidInput("Starting cash must be a positive amount up to 1 trillion.")
         with self.storage.transaction() as db:
-            for table in ("account", "positions", "orders", "equity", "trading_days"):
+            for table in ("account", "positions", "orders", "equity", "trading_days", "decisions"):
                 db.execute(f"DELETE FROM {table}")
             self._open(db, cash)
 

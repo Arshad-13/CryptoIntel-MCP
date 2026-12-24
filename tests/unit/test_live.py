@@ -11,7 +11,7 @@ from cryptointel.alerts import AlertCenter
 from cryptointel.analytics import indicators as ind
 from cryptointel.analytics.anomalies import AnomalyDetector
 from cryptointel.analytics.microstructure import FlowTracker, Vpin, book_metrics
-from cryptointel.analytics.signals import Analyst, Factor, combine
+from cryptointel.analytics.signals import Analyst
 from cryptointel.config import Settings
 from cryptointel.errors import InvalidInput, ProviderError
 from cryptointel.models import Book, Candle, Candles, Level, Trade, utcnow
@@ -264,12 +264,6 @@ def test_technical_report():
         ind.technical_report(candles([1.0] * 10))
 
 
-def test_combine_ignores_missing_factors():
-    bullish = Factor(name="trend", score=1, weight=0.3, reason="")
-    assert combine([bullish]) == ("buy", 1.0)
-    assert combine([bullish, Factor(name="x", score=-1, weight=0.3, reason="")]) == ("hold", 0)
-
-
 class AnalystMarket(FakeMarket):
     closes = np.linspace(40_000, 50_000, 300) + np.linspace(0, 10, 300) ** 3
 
@@ -294,16 +288,24 @@ def desk(tmp_path):
     broker.ledger.storage.close()
 
 
-async def test_autopilot_proposes_by_default_and_trades_on_request(desk, monkeypatch):
+async def test_autopilot_proposes_by_default_and_trades_on_request(desk):
     pilot, analyst, broker = desk
-    monkeypatch.setattr("cryptointel.analytics.signals.combine", lambda factors: ("buy", 0.5))
     report = await pilot.run("BTC", 0.02)
     assert report.outcome == "proposed" and broker.ledger.orders(5) == []
     assert report.view.unavailable == ["derivatives: no futures"]
     report = await pilot.run("BTC", 0.02, execute=True)
     assert report.outcome == "traded" and report.order.value_usd <= 2_000.01
+    assert (await pilot.run("BTC", 0.02, execute=True)).outcome == "no_trade"  # already held, so the rule keeps it
+    broker.market.closes = AnalystMarket.closes[::-1]  # now below the average
+    assert (await pilot.run("BTC", 0.02)).outcome == "proposed"
+    assert (await pilot.run("BTC", 0.02, execute=True)).order.side == "sell"
+    assert (await pilot.run("BTC", 0.02, execute=True)).outcome == "no_trade"  # nothing left to sell, never short
+    del broker.market.closes
     broker.ledger.set_halted(True)
     assert (await pilot.run("BTC", 0.02, execute=True)).outcome == "rejected"
+    log = pilot.decisions()
+    assert [d.outcome for d in log] == ["rejected", "no_trade", "traded", "proposed", "no_trade", "traded", "proposed"]
+    assert log[2].trend == "below" and log[2].order_id and "50-day average" in log[2].explanation
     with pytest.raises(InvalidInput):
         await pilot.run("BTC", 0.9)
 
@@ -314,7 +316,7 @@ async def test_track_record_scores_each_signal_once(desk):
     await analyst.view(BTC)
     db = broker.ledger.storage.db
     assert db.execute("SELECT count(*) FROM signals").fetchone()[0] == 1
-    made = utcnow().replace(minute=2, second=0, microsecond=0) - timedelta(hours=6)
+    made = utcnow().replace(minute=2, second=0, microsecond=0) - timedelta(days=7, hours=2)
     db.execute("UPDATE signals SET time = ?, direction = 'sell', price = 100000", (made.isoformat(),))
     (record,) = await analyst.track_record()
     assert record.scored == 1 and record.hit_rate_pct == 100 and record.baseline_up_rate_pct == 0

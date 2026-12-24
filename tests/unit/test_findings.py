@@ -1,7 +1,6 @@
 """Regressions for problems found while using 2.0.0 through Claude, and coverage for what was verified by hand."""
 
 import asyncio
-import json
 from datetime import timedelta
 
 import httpx
@@ -71,15 +70,14 @@ def test_backtest_says_when_the_venue_returned_less_than_requested():
 
 @pytest.mark.parametrize("fraction", [0.02, 0.05])
 @pytest.mark.parametrize("execute", [False, True])
-async def test_autopilot_states_the_risk_of_the_actual_position(tmp_path, monkeypatch, fraction, execute):
+async def test_autopilot_states_the_risk_of_the_actual_position(tmp_path, fraction, execute):
     broker, _ = make(tmp_path)
     broker.market = AnalystMarket()
-    monkeypatch.setattr("cryptointel.analytics.signals.combine", lambda factors: ("buy", 0.5))
     r = await Autopilot(broker, Analyst(broker.market, FakeReference(), broker.ledger.storage)).run(
         "BTC", fraction, execute
     )
     usd = r.order.value_usd if execute else r.proposed_usd
-    loss = usd * 2 * r.view.technicals.atr_pct / 100
+    loss = usd * r.view.losses.bad_week_pct / 100
     assert f"${loss:,.2f}" in r.explanation and f"{loss / 100_000:.2%} of equity" in r.explanation
     broker.ledger.storage.close()
 
@@ -325,7 +323,7 @@ async def test_track_record_with_a_long_history(tmp_path):
     (r,) = await analyst.track_record()
     # Rises: 45 buys right, 45 sells wrong. Falls: 15 sells right, 15 buys wrong.
     assert (r.scored, r.waiting, r.hit_rate_pct, r.baseline_up_rate_pct) == (120, 0, 50, 75)
-    assert r.average_return_pct == 0 and "Too few" not in r.verdict
+    assert r.average_return_pct == 0 and "120 of at least 1000" in r.verdict
     broker.ledger.storage.close()
 
 
@@ -376,12 +374,3 @@ async def test_error_paths_are_errors(connect, tool, args):
     async with connect() as client:
         result = await client.call_tool(tool, args)
         assert result.is_error and "Internal error" not in result.content[0].text
-
-
-async def test_strength_is_the_weighted_sum_of_the_factors(tmp_path):
-    broker, _ = make(tmp_path)
-    view = await Analyst(AnalystMarket(), FakeReference(), broker.ledger.storage).view(BTC)
-    total = sum(f.weight for f in view.factors)
-    assert view.strength == pytest.approx(sum(f.score * f.weight for f in view.factors) / total, abs=1e-3)
-    json.dumps(view.model_dump(mode="json"))
-    broker.ledger.storage.close()
