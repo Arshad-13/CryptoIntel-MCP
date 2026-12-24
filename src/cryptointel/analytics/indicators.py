@@ -70,7 +70,10 @@ class TechnicalReport(BaseModel):
     ema_20: float
     ema_50: float
     ema_200: float | None
-    trend: str = Field(description="up, down or mixed, from the order of price and moving averages")
+    trend: str = Field(description="up if EMA 20 > 50 > 200, down if 20 < 50 < 200, otherwise mixed")
+    price_vs_ema_20_pct: float = Field(
+        description="Above 0 in a downtrend means a bounce; below 0 in an uptrend, a pullback"
+    )
     rsi_14: float
     macd_histogram: float
     atr_14: float
@@ -93,10 +96,13 @@ def technical_report(data: Candles) -> TechnicalReport:
     last, range_ = float(close[-1]), float(atr(high, low, close)[-1])
     mean, deviation = close[-20:].mean(), close[-20:].std()
     average_volume = volume[-21:-1].mean()
-    trend = "up" if last > e20 > e50 else "down" if last < e20 < e50 else "mixed"
+    averages = [e for e in (e20, e50, e200) if not math.isnan(e)]
+    falling, rising = sorted(averages), sorted(averages, reverse=True)
+    trend = "mixed" if falling == rising else "up" if averages == rising else "down" if averages == falling else "mixed"
     return TechnicalReport(
         pair=data.pair, venue=data.venue, interval=data.interval, candles_used=len(rows), last_close=last,
         ema_20=e20, ema_50=e50, ema_200=None if math.isnan(e200) else e200, trend=trend,
+        price_vs_ema_20_pct=(last / e20 - 1) * 100,
         rsi_14=float(rsi(close)[-1]), macd_histogram=float(macd_histogram(close)[-1]), atr_14=range_,
         atr_pct=range_ / last * 100,
         bollinger_position=float((last - mean + 2 * deviation) / (4 * deviation)) if deviation else 0.5,

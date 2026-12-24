@@ -147,7 +147,7 @@ async def test_protocol_tvl_excludes_borrowed_and_staked(make_http):
             "borrowed": 80,
         },
     }
-    http = make_http(lambda r: httpx.Response(200, json=body))
+    http = make_http(lambda r: httpx.Response(200, json=105 if "/tvl/" in r.url.path else body))
     result = await Reference(http, Settings()).protocol("aave")
     assert result.tvl_usd == 105 and result.chains == ["Ethereum", "xDai"]
 

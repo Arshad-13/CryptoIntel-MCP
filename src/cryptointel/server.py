@@ -152,7 +152,12 @@ def create_server(app: App) -> MCPServer:
 
     @tool(READ)
     async def market_snapshot(symbol: Symbol, venue: Venue | None = None) -> MarketSnapshot:
-        """Current price, 24 h change and volume, spread, order book balance and depth for one asset."""
+        """
+        Current price, 24 h change and volume, spread, order book balance and depth for one asset.
+
+        depth_imbalance compares the two reported depths. book_imbalance is a different measure: it covers only the
+        five best levels, and nearer levels weigh more.
+        """
         pair = pair_of(symbol)
         ticker, book = await asyncio.gather(app.market.ticker(pair, venue), app.market.book(pair, 100, venue))
         return MarketSnapshot(ticker=ticker, book=book_metrics(book))
@@ -254,7 +259,7 @@ def create_server(app: App) -> MCPServer:
         pairs = list(dict.fromkeys(pair_of(s) for s in symbols or MAJORS))
 
         async def row(pair: Pair) -> ScanRow:
-            t = technical_report(await app.market.candles(pair, interval, 200))
+            t = technical_report(await app.market.candles(pair, interval, 300))
             return ScanRow(pair=t.pair, price=t.last_close, trend=t.trend, rsi_14=round(t.rsi_14, 1), atr_pct=round(t.atr_pct, 2),
                            volume_vs_average=round(t.volume_vs_average, 2),
                            distance_from_ema_50_pct=round((t.last_close / t.ema_50 - 1) * 100, 2))  # fmt: skip
@@ -276,7 +281,12 @@ def create_server(app: App) -> MCPServer:
         symbol: Symbol,
         strategy: StrategyName,
         interval: Interval = "4h",
-        candles: Annotated[int, Field(ge=500, le=5000)] = 3000,
+        candles: Annotated[
+            int,
+            Field(
+                ge=500, le=5000, description="Total history. The first 40% only chooses parameters; the rest is scored"
+            ),
+        ] = 3000,
         fee_bps: Annotated[float, Field(ge=0, le=1000)] = 10,
         slippage_bps: Annotated[float, Field(ge=0, le=1000)] = 2,
     ) -> BacktestReport:
@@ -286,7 +296,7 @@ def create_server(app: App) -> MCPServer:
         Judge it by out_of_sample. in_sample_best is hindsight and always flatters.
         """
         data = await app.market.candles(pair_of(symbol), interval, candles)
-        return await asyncio.to_thread(backtest, data, strategy, fee_bps, slippage_bps)
+        return await asyncio.to_thread(backtest, data, strategy, fee_bps, slippage_bps, candles)
 
     @tool(READ)
     async def signal_track_record() -> list[TrackRecord]:
@@ -334,9 +344,9 @@ def create_server(app: App) -> MCPServer:
 
     @tool(WRITE)
     async def stop_watching(symbol: Symbol) -> Done:
-        """Stop a pair's live stream."""
+        """Stop a pair's live stream. Refused while an anomaly alert depends on it."""
         pair = pair_of(symbol)
-        await app.streams.stop(pair)
+        await app.alerts.stop_stream(pair)
         return Done(message=f"Stopped watching {pair}.")
 
     # --- Alerts ---
@@ -352,7 +362,7 @@ def create_server(app: App) -> MCPServer:
             int | None, Field(description="Wait this long before firing again. Leave out to fire once")
         ] = None,
     ) -> AlertRule:
-        """Create a background alert on price, 24 h move, funding or order book anomalies. Checked only while this server runs."""
+        """Create a background alert on price, 24 h move, funding or order book anomalies (which also starts that pair's stream). Checked only while this server runs."""
         return await app.alerts.create(symbol, condition, threshold, repeat_minutes)
 
     @tool(LOCAL_READ)
@@ -380,7 +390,10 @@ def create_server(app: App) -> MCPServer:
         quantity: Annotated[float | None, Field(description="Amount of the asset. Give this or usd_amount")] = None,
         usd_amount: Annotated[float | None, Field(description="Order size in dollars. Give this or quantity")] = None,
         limit_price: Annotated[
-            float | None, Field(description="Worst acceptable price. Anything unfilled is cancelled")
+            float | None,
+            Field(
+                description="Worst acceptable price. A partial fill cancels the rest; if nothing can fill, the order is rejected"
+            ),
         ] = None,
     ) -> OrderReport:
         """Buy or sell with paper money. Fills against the live order book, with fees and slippage. Risk limits apply to buys."""

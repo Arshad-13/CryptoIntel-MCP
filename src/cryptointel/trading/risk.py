@@ -29,16 +29,22 @@ def buy_violations(asset: str, order_value: Decimal, state: RiskState, settings:
     problems = []
     if state.halted:
         problems.append("Trading is halted. Resume it with set_trading_halt.")
-    if order_value > Decimal(str(settings.max_order_usd)):
-        problems.append(f"Order value ${order_value:,.2f} is above the ${settings.max_order_usd:,.0f} limit.")
+    per_order = Decimal(str(settings.max_order_usd))
     if state.equity is None or state.day_start_equity is None:
         return [*problems, "The account cannot be valued because a holding has no live price."]
 
-    limit = state.equity * Decimal(str(settings.max_asset_fraction))
-    if state.asset_value + order_value > limit:
+    share = state.equity * Decimal(str(settings.max_asset_fraction))
+    room = max(share - state.asset_value, Decimal(0))
+    if order_value > min(per_order, room):
+        # Name only the limit that binds; with default settings both are close to the same amount
+        if room <= per_order:
+            why = f"because one asset may be worth {settings.max_asset_fraction:.0%} of equity"
+            if state.asset_value:
+                why += f", and ${state.asset_value:,.2f} is already held"
+        else:
+            why = f"because of the ${per_order:,.0f} limit per order"
         problems.append(
-            f"{asset} would be worth ${state.asset_value + order_value:,.2f}, above the "
-            f"{settings.max_asset_fraction:.0%} of equity limit (${limit:,.2f})."
+            f"${order_value:,.2f} of {asset} is too much. At most ${min(per_order, room):,.2f} can be bought now, {why}."
         )
     loss = state.day_start_equity - state.equity
     allowed = state.day_start_equity * Decimal(str(settings.max_daily_loss_fraction))

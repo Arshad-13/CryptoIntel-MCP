@@ -9,7 +9,7 @@ from ..errors import InvalidInput, OrderRejected
 from ..symbols import parse_pair
 from .broker import Broker, OrderReport
 
-RISK_PER_TRADE = 0.005  # share of equity lost if price moves two ATRs against the position
+RISK_PER_TRADE = 0.005  # a position is never larger than one that loses this share of equity in a two-ATR fall
 
 
 class AutoTradeReport(BaseModel):
@@ -54,13 +54,18 @@ class Autopilot:
         stop_distance = 2 * view.technicals.atr_pct / 100
         fraction = min(max_equity_fraction, RISK_PER_TRADE / stop_distance if stop_distance else max_equity_fraction)
         usd = round(equity * fraction, 2)
-        sizing = (
-            f"${usd:,.0f} ({fraction:.1%} of equity), so a two-ATR fall costs at most {RISK_PER_TRADE:.1%} of equity"
-        )
+
+        def sizing(value: float) -> str:
+            loss = value * stop_distance
+            return (
+                f"${value:,.0f} ({value / equity:.1%} of equity). A fall of two ATRs ({stop_distance:.2%}) would cost about "
+                f"${loss:,.2f}, or {loss / equity:.2%} of equity."
+            )
+
         if not execute:
-            return result("proposed", f"Buy {sizing}.", usd)
+            return result("proposed", f"Buy {sizing(usd)}", usd)
         try:
             order = await self.broker.order(str(pair), "buy", usd_amount=usd)
         except OrderRejected as exc:
             return result("rejected", str(exc), usd)
-        return result("traded", f"Bought {sizing}.", usd, order)
+        return result("traded", f"Bought {sizing(order.value_usd)}", usd, order)
