@@ -1,15 +1,23 @@
-# CryptoIntel MCP
-
 <!-- mcp-name: io.github.Arshad-13/cryptointel -->
 
-Crypto market data, honest analysis, a review of your own trades, alerts and realistic paper trading for Claude and other
-MCP clients.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Arshad-13/CryptoIntel-MCP/main/assets/banner.svg" alt="CryptoIntel: crypto market intelligence for your AI assistant" width="100%">
+</p>
 
-It needs no API keys and cannot trade real money. Everything runs on your own computer.
+<p align="center">
+  <a href="https://pypi.org/project/cryptointel/"><img src="https://img.shields.io/pypi/v/cryptointel?style=for-the-badge&label=PyPI&labelColor=0B0E11&color=F7931A" alt="PyPI version"></a>
+  <a href="https://github.com/Arshad-13/CryptoIntel-MCP/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Arshad-13/CryptoIntel-MCP/ci.yml?branch=main&style=for-the-badge&label=tests&labelColor=0B0E11&color=0ECB81" alt="Test status"></a>
+  <img src="https://img.shields.io/badge/python-3.11+-F7931A?style=for-the-badge&labelColor=0B0E11" alt="Python 3.11 or newer">
+  <a href="https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-F7931A?style=for-the-badge&labelColor=0B0E11" alt="MIT license"></a>
+</p>
+
+CryptoIntel is an [MCP](https://modelcontextprotocol.io) server that gives Claude and other AI assistants live crypto data
+and 35 tools to analyse it. It shows you **the trend, the risk and what your own trades really earned**, and never tells you
+to buy or sell.
 
 ## Install
 
-You need [uv](https://docs.astral.sh/uv/getting-started/installation/).
+First install [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
 **Claude Code**
 
@@ -17,8 +25,7 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/).
 claude mcp add cryptointel -- uvx cryptointel
 ```
 
-**Claude Desktop**: open Settings > Developer > Edit Config and add this entry inside `mcpServers`. Keep any servers
-that are already there. Then restart Claude Desktop.
+**Claude Desktop:** open Settings > Developer > Edit Config, add this inside `mcpServers`, then restart the app.
 
 ```json
 "cryptointel": {
@@ -27,48 +34,59 @@ that are already there. Then restart Claude Desktop.
 }
 ```
 
-More options, settings and troubleshooting: [docs/INSTALLATION.md](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/INSTALLATION.md).
+Something not working? Run `uvx cryptointel doctor`, or see the
+[install guide](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/INSTALLATION.md), which also covers Cursor and VS Code.
 
-## What you can ask
+## Ask it
 
-- "How is the crypto market today?"
-- "What is the trend in ETH, and how much could I lose in a bad week?"
-- "I want to buy SOL with a stop at 95 and risk 1% of $3,000. How much is that?"
-- "Import my trades from C:\\Users\\me\\Downloads\\trades.csv and tell me what I could do better."
-- "Which of the big coins stand out on the 4-hour chart?"
-- "Would a moving-average crossover on SOL have beaten just holding it?"
-- "Buy $2,000 of BTC in the paper account with a 10% trailing stop."
-- "Tell me when BTC funding goes above 0.05%."
+> 📉 *What is the trend in ETH, and how much could I lose in a bad week?*
+>
+> 🎯 *I want to buy SOL with a stop at 95 and risk 1% of $3,000. How much is that?*
+>
+> 🧾 *Import my trades from this CSV and tell me what I could do better.*
+>
+> 🧪 *Would a moving-average crossover on SOL have beaten just holding it?*
+>
+> 🔔 *Tell me when BTC funding goes above 0.05%.*
 
-## What it does
+## What you get
 
-| Area | Details |
+| Feature | What it does |
 |---|---|
-| Market data | Binance, Kraken and Coinbase. Every result names its venue, pair and time, and says so if another venue had to be used |
-| Analysis | The slow trend, what bad days and weeks have cost, and what argues against relying on it. Never "buy" or "sell" |
-| Position size | How much to buy so that being wrong costs what you chose, fees included |
-| Your own trades | Import a CSV from Binance, Kraken or Coinbase: holdings, true cost, fees, habits, and a comparison with bitcoin. No account is connected |
-| Backtests | Fees, slippage, walk-forward parameters, and a comparison with holding and with 500 random timings |
-| Live streams | Order flow, taker share, VPIN, and anomalies judged against each pair's own recent behaviour |
-| Alerts | Price, 24 h move, funding and anomalies, sent to your phone (ntfy, Telegram), Discord or Slack |
-| Paper trading | Fills walk the live order book. Stop-loss, take-profit and trailing stops, loss limits, a halt switch, and a log of every automated decision |
-| Dashboard | A local page showing the same account: `uvx --from "cryptointel[dashboard]" cryptointel-dashboard` |
+| 📊 **Market data** | Prices, order books and history from Binance, Kraken and Coinbase, plus funding, DeFi and gas |
+| 📉 **Trend and risk** | Where a coin stands against its 50-day average, and what bad weeks have cost |
+| 🎯 **Position size** | How much to buy for the loss you choose, fees included |
+| 🧾 **Your own trades** | True cost, profit, fees and habits from a Binance, Kraken or Coinbase CSV |
+| 🧪 **Backtests** | With costs, compared with holding and with random timing |
+| 💼 **Paper trading** | Live order book fills, stops, loss limits and a log of automated decisions |
+| 🔔 **Alerts** | Price, funding and unusual activity, sent to your phone, Discord or Slack |
+| 🖥️ **Dashboard** | `uvx --from "cryptointel[dashboard]" cryptointel-dashboard` |
 
-All tools and their arguments: [docs/API.md](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/API.md).
+## Tested honestly
 
-## Limits you should know
+Our own buy/sell signals failed on seven years of data, so we removed them. The 50-day trend rule passed on 318 coin
+listings from 2020 to 2026, but narrowly:
 
-- **Not financial advice.** The slow trend passed one test on past prices, narrowly, and still fell 72% at worst. The old
-  buy/sell checklist failed its test and was removed. All numbers: [docs/EVIDENCE.md](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/EVIDENCE.md).
-- Alerts and paper stops are checked while your MCP client is open. To check them while it is closed, see
-  [Alerts on your phone](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/INSTALLATION.md#alerts-on-your-phone). The computer has to be on.
-- Imported trades stay on your computer, but what the assistant reads from them goes to your AI provider:
-  [PRIVACY.md](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/PRIVACY.md).
-- Live streams use Binance only, which is unavailable in some countries. The other tools then use Kraken or Coinbase.
-- The paper account is long only: no short positions, leverage or futures.
-- Paper fills cannot model your own effect on the market or a queue of resting limit orders.
-- A DeepLOB neural network is included but off by default. [docs/MODEL.md](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/MODEL.md) explains why, with measurements.
+| | 🟠 Hold above the 50-day average | ⚪ Always hold |
+|---|---:|---:|
+| Return per year | +16% | -26% |
+| Worst fall | -72% | -99% |
 
-## Development
+Its real advantage could be as small as 1% a year. [Method and all results](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/EVIDENCE.md)
 
-See [CONTRIBUTING.md](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/CONTRIBUTING.md) and [docs/ARCHITECTURE.md](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/ARCHITECTURE.md). Licensed under [MIT](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/LICENSE).
+## Good to know
+
+- ⚠️ **Not financial advice.** Past results do not predict future ones.
+- **No real trading.** It cannot connect to an exchange account. Paper trading has no shorts or leverage.
+- **Alerts and stops** are checked while your AI app is open, or [on a schedule](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/INSTALLATION.md#alerts-on-your-phone) while your computer is on.
+- **Your data stays on your computer**, but what the assistant reads goes to your AI provider. [Privacy](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/PRIVACY.md)
+
+---
+
+<p align="center">
+  <a href="https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/API.md">All tools</a> ·
+  <a href="https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/DASHBOARD.md">Dashboard</a> ·
+  <a href="https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/MODEL.md">Neural network (off by default)</a> ·
+  <a href="https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/CHANGELOG.md">Changelog</a> ·
+  <a href="https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/CONTRIBUTING.md">Contributing</a>
+</p>

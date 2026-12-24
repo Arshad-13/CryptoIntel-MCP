@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" role="img" aria-label="CryptoIntel: crypto market intelligence for AI assistants">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B0E11"/><stop offset="1" stop-color="#141A22"/></linearGradient>
+<radialGradient id="glow" cx="0.12" cy="0.3" r="0.55"><stop offset="0" stop-color="#F7931A" stop-opacity=".20"/><stop offset="1" stop-color="#F7931A" stop-opacity="0"/></radialGradient>
+<linearGradient id="fade" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".22" stop-color="#fff"/></linearGradient>
+<mask id="m"><rect x="600" width="680" height="360" fill="url(#fade)"/></mask></defs>
+<rect width="1280" height="360" rx="18" fill="url(#bg)"/><rect width="1280" height="360" rx="18" fill="url(#glow)"/>
+<g mask="url(#m)">
+<path d="M600 60H1280" stroke="#2B3139" stroke-width="1"/>
+<path d="M600 105H1280" stroke="#2B3139" stroke-width="1"/>
+<path d="M600 150H1280" stroke="#2B3139" stroke-width="1"/>
+<path d="M600 195H1280" stroke="#2B3139" stroke-width="1"/>
+<path d="M600 240H1280" stroke="#2B3139" stroke-width="1"/>
+<path d="M600 285H1280" stroke="#2B3139" stroke-width="1"/>
+<path d="M600 330H1280" stroke="#2B3139" stroke-width="1"/>
+<path d="M640 229.3V259.3" stroke="#F6465D" stroke-width="1.6"/><rect x="635" y="242.1" width="10" height="5.0" rx="1.5" fill="#F6465D"/>
+<path d="M658 230.3V261.5" stroke="#0ECB81" stroke-width="1.6"/><rect x="653" y="236.5" width="10" height="10.7" rx="1.5" fill="#0ECB81"/>
+<path d="M676 199.0V246.7" stroke="#0ECB81" stroke-width="1.6"/><rect x="671" y="209.3" width="10" height="27.2" rx="1.5" fill="#0ECB81"/>
+<path d="M694 206.2V219.2" stroke="#F6465D" stroke-width="1.6"/><rect x="689" y="209.3" width="10" height="2.0" rx="1.5" fill="#F6465D"/>
+<path d="M712 190.7V225.1" stroke="#0ECB81" stroke-width="1.6"/><rect x="707" y="194.8" width="10" height="16.0" rx="1.5" fill="#0ECB81"/>
+<path d="M730 188.4V200.2" stroke="#F6465D" stroke-width="1.6"/><rect x="725" y="194.8" width="10" height="2.0" rx="1.5" fill="#F6465D"/>
+<path d="M748 146.3V211.9" stroke="#0ECB81" stroke-width="1.6"/><rect x="743" y="159.8" width="10" height="36.7" rx="1.5" fill="#0ECB81"/>
+<path d="M766 138.7V167.6" stroke="#0ECB81" stroke-width="1.6"/><rect x="761" y="142.3" width="10" height="17.5" rx="1.5" fill="#0ECB81"/>
+<path d="M784 125.9V158.8" stroke="#0ECB81" stroke-width="1.6"/><rect x="779" y="130.7" width="10" height="11.6" rx="1.5" fill="#0ECB81"/>
+<path d="M802 120.2V145.3" stroke="#0ECB81" stroke-width="1.6"/><rect x="797" y="125.5" width="10" height="5.1" rx="1.5" fill="#0ECB81"/>
+<path d="M820 109.3V142.1" stroke="#F6465D" stroke-width="1.6"/><rect x="815" y="125.5" width="10" height="7.0" rx="1.5" fill="#F6465D"/>
+<path d="M838 110.3V142.5" stroke="#0ECB81" stroke-width="1.6"/><rect x="833" y="118.2" width="10" height="14.3" rx="1.5" fill="#0ECB81"/>
+<path d="M856 114.6V137.5" stroke="#F6465D" stroke-width="1.6"/><rect x="851" y="118.2" width="10" height="3.9" rx="1.5" fill="#F6465D"/>
+<path d="M874 108.1V156.4" stroke="#F6465D" stroke-width="1.6"/><rect x="869" y="122.2" width="10" height="28.1" rx="1.5" fill="#F6465D"/>
+<path d="M892 126.0V164.1" stroke="#0ECB81" stroke-width="1.6"/><rect x="887" y="141.7" width="10" height="8.6" rx="1.5" fill="#0ECB81"/>
+<path d="M910 130.4V156.8" stroke="#F6465D" stroke-width="1.6"/><rect x="905" y="141.7" width="10" height="2.0" rx="1.5" fill="#F6465D"/>
+<path d="M928 133.6V192.0" stroke="#F6465D" stroke-width="1.6"/><rect x="923" y="143.4" width="10" height="33.8" rx="1.5" fill="#F6465D"/>
+<path d="M946 161.1V222.7" stroke="#F6465D" stroke-width="1.6"/><rect x="941" y="177.2" width="10" height="29.8" rx="1.5" fill="#F6465D"/>
+<path d="M964 198.8V235.9" stroke="#F6465D" stroke-width="1.6"/><rect x="959" y="207.0" width="10" height="19.4" rx="1.5" fill="#F6465D"/>
+<path d="M982 209.3V255.6" stroke="#F6465D" stroke-width="1.6"/><rect x="977" y="226.4" width="10" height="20.6" rx="1.5" fill="#F6465D"/>
+<path d="M1000 242.6V298.8" stroke="#F6465D" stroke-width="1.6"/><rect x="995" y="247.0" width="10" height="38.6" rx="1.5" fill="#F6465D"/>
+<path d="M1018 265.6V295.6" stroke="#0ECB81" stroke-width="1.6"/><rect x="1013" y="275.8" width="10" height="9.8" rx="1.5" fill="#0ECB81"/>
+<path d="M1036 262.1V294.4" stroke="#F6465D" stroke-width="1.6"/><rect x="1031" y="275.8" width="10" height="12.3" rx="1.5" fill="#F6465D"/>
+<path d="M1054 262.3V300.0" stroke="#0ECB81" stroke-width="1.6"/><rect x="1049" y="273.3" width="10" height="14.8" rx="1.5" fill="#0ECB81"/>
+<path d="M1072 267.7V287.9" stroke="#F6465D" stroke-width="1.6"/><rect x="1067" y="273.3" width="10" height="6.6" rx="1.5" fill="#F6465D"/>
+<path d="M1090 241.1V291.4" stroke="#0ECB81" stroke-width="1.6"/><rect x="1085" y="249.1" width="10" height="30.8" rx="1.5" fill="#0ECB81"/>
+<path d="M1108 244.5V253.4" stroke="#F6465D" stroke-width="1.6"/><rect x="1103" y="249.1" width="10" height="2.0" rx="1.5" fill="#F6465D"/>
+<path d="M1126 210.2V257.8" stroke="#0ECB81" stroke-width="1.6"/><rect x="1121" y="224.3" width="10" height="25.1" rx="1.5" fill="#0ECB81"/>
+<path d="M1144 193.1V240.1" stroke="#0ECB81" stroke-width="1.6"/><rect x="1139" y="205.7" width="10" height="18.6" rx="1.5" fill="#0ECB81"/>
+<path d="M1162 164.5V222.8" stroke="#0ECB81" stroke-width="1.6"/><rect x="1157" y="173.4" width="10" height="32.3" rx="1.5" fill="#0ECB81"/>
+<path d="M1180 129.4V188.9" stroke="#0ECB81" stroke-width="1.6"/><rect x="1175" y="140.9" width="10" height="32.5" rx="1.5" fill="#0ECB81"/>
+<path d="M1198 123.5V147.5" stroke="#0ECB81" stroke-width="1.6"/><rect x="1193" y="131.9" width="10" height="8.9" rx="1.5" fill="#0ECB81"/>
+<path d="M1216 98.3V136.0" stroke="#0ECB81" stroke-width="1.6"/><rect x="1211" y="103.7" width="10" height="28.2" rx="1.5" fill="#0ECB81"/>
+<path d="M1234 65.0V113.6" stroke="#0ECB81" stroke-width="1.6"/><rect x="1229" y="79.0" width="10" height="24.7" rx="1.5" fill="#0ECB81"/>
+<path d="M640 247.2 L658 241.8 L676 231.0 L694 226.0 L712 219.7 L730 215.9 L748 207.9 L766 199.7 L784 192.0 L802 178.5 L820 166.9 L838 156.8 L856 147.0 L874 142.0 L892 135.9 L910 134.1 L928 138.0 L946 146.5 L964 157.7 L982 170.4 L1000 189.0 L1018 206.0 L1036 221.4 L1054 236.0 L1072 251.1 L1090 259.1 L1108 263.8 L1126 263.6 L1144 259.0 L1162 246.5 L1180 231.5 L1198 214.2 L1216 195.4 L1234 173.0" fill="none" stroke="#F7931A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="64" y="158" font-family="'Segoe UI',Inter,-apple-system,Helvetica,Arial,sans-serif" font-size="78" font-weight="800" fill="#EAECEF" letter-spacing="-2">Crypto<tspan fill="#F7931A">Intel</tspan></text>
+<text x="68" y="206" font-family="'Segoe UI',Inter,-apple-system,Helvetica,Arial,sans-serif" font-size="25" fill="#B7BDC6">Crypto market intelligence for your AI assistant</text>
+<rect x="68" y="240" width="136" height="38" rx="19" fill="#1E2329" stroke="#F7931A" stroke-opacity=".55"/><text x="136.0" y="265" text-anchor="middle" font-family="'Segoe UI',Inter,-apple-system,Helvetica,Arial,sans-serif" font-size="17" font-weight="600" fill="#EAECEF">No API keys</text>
+<rect x="216" y="240" width="196" height="38" rx="19" fill="#1E2329" stroke="#F7931A" stroke-opacity=".55"/><text x="314.0" y="265" text-anchor="middle" font-family="'Segoe UI',Inter,-apple-system,Helvetica,Arial,sans-serif" font-size="17" font-weight="600" fill="#EAECEF">Paper trading only</text>
+<rect x="424" y="240" width="138" height="38" rx="19" fill="#1E2329" stroke="#F7931A" stroke-opacity=".55"/><text x="493.0" y="265" text-anchor="middle" font-family="'Segoe UI',Inter,-apple-system,Helvetica,Arial,sans-serif" font-size="17" font-weight="600" fill="#EAECEF">Runs locally</text>
+</svg>
