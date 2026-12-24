@@ -12,7 +12,10 @@ class BookMetrics(BaseModel):
     mid: float
     spread_bps: float
     microprice: float = Field(description="Mid price weighted by the size on the opposite side")
-    book_imbalance: float = Field(description="-1 (all asks) to 1 (all bids), top 5 levels, nearer levels weigh more")
+    top_5_weighted_imbalance: float = Field(
+        description="(bid - ask) / (bid + ask) of the quantities on the five best levels, where level n counts exp(-n/2) "
+        "and the best level is n = 0. Near-term pressure, so it often differs from depth_imbalance"
+    )
     bid_depth_usd: float = Field(description="Quoted value within 0.5% of mid, as far as the snapshot reaches")
     ask_depth_usd: float
     depth_imbalance: float = Field(description="(bid - ask) / (bid + ask) of the two depths above, -1 to 1")
@@ -36,7 +39,7 @@ def book_metrics(book: Book) -> BookMetrics:
     return BookMetrics(
         mid=mid, spread_bps=book.spread_bps,
         microprice=(bid.quantity * ask.price + ask.quantity * bid.price) / top if top else mid,
-        book_imbalance=(bids - asks) / (bids + asks) if bids + asks else 0.0,
+        top_5_weighted_imbalance=(bids - asks) / (bids + asks) if bids + asks else 0.0,
         bid_depth_usd=bid_depth, ask_depth_usd=ask_depth,
         depth_imbalance=(bid_depth - ask_depth) / (bid_depth + ask_depth) if bid_depth + ask_depth else 0.0,
     )  # fmt: skip

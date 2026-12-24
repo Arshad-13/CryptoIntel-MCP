@@ -42,7 +42,10 @@ def trade(price=100.0, quantity=1.0, buy=True):
 
 def test_book_metrics_do_not_depend_on_the_coins_price():
     cheap, dear = book_metrics(book(100, 0.01)), book_metrics(book(100_000, 10))
-    assert cheap.spread_bps == pytest.approx(dear.spread_bps) and cheap.book_imbalance == dear.book_imbalance == 0
+    assert (
+        cheap.spread_bps == pytest.approx(dear.spread_bps)
+        and cheap.top_5_weighted_imbalance == dear.top_5_weighted_imbalance == 0
+    )
 
 
 def test_order_flow_and_taker_share():

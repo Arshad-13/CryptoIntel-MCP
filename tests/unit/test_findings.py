@@ -107,7 +107,7 @@ async def test_depth_imbalance_matches_the_reported_depths(connect):
         bid, ask = b["bid_depth_usd"], b["ask_depth_usd"]
         assert b["depth_imbalance"] == pytest.approx((bid - ask) / (bid + ask))
         tool = next(t for t in (await client.list_tools()).tools if t.name == "market_snapshot")
-        assert "book_imbalance" in tool.description and "depth_imbalance" in tool.description
+        assert "top_5_weighted_imbalance" in tool.description and "depth_imbalance" in tool.description
 
 
 # --- 5. Kraken's gaps were silent ---
@@ -210,7 +210,25 @@ async def test_protocol_total_survives_a_slow_breakdown(make_http):
         raise httpx.ReadTimeout("slow")
 
     r = await Reference(make_http(handler), Settings()).protocol("uniswap")
-    assert r.tvl_usd == 2.5e9 and r.chains == [] and "breakdown" in r.notes[0]
+    assert r.tvl_usd == 2.5e9 and r.chains == [] and "in time" in r.notes[0]
+
+
+@pytest.mark.parametrize("head,category,chains", [
+    ('"name":"Curve DEX","chains":["Moonbeam","Ethereum"],"category":"Dexs"', "Dexs", ["Moonbeam", "Ethereum"]),
+    ('"name":"Aave","chains":[],"currentChainTvls":{"Base":4,"Ethereum":9,"Ethereum-borrowed":8,"staking":2}', None, ["Ethereum", "Base"]),
+])  # fmt: skip
+async def test_protocol_history_is_not_downloaded(make_http, head, category, chains):
+    async def body():
+        text = "{" + head + ',"chainTvls":{"Ethereum":{"tvl":['
+        for i in range(0, len(text), 7):  # the marker arrives split over chunks
+            yield text[i : i + 7].encode()
+        raise AssertionError("kept reading into the history")
+
+    def handler(request):
+        return httpx.Response(200, json=15) if "/tvl/" in request.url.path else httpx.Response(200, content=body())
+
+    r = await Reference(make_http(handler), Settings()).protocol("x")
+    assert (r.tvl_usd, r.category, r.chains, r.notes) == (15, category, chains, [])
 
 
 async def test_unknown_protocol(make_http):

@@ -65,7 +65,9 @@ class ProtocolTvl(BaseModel):
     name: str
     category: str | None
     tvl_usd: float
-    chains: list[str] = Field(description="Largest first")
+    chains: list[str] = Field(
+        description="Largest first for protocols with several versions, otherwise unordered. Empty if DefiLlama is slow; see notes"
+    )
     notes: list[str] = Field(default_factory=list)
 
 
@@ -162,7 +164,6 @@ class Reference:
         slug = slug.strip().lower().replace(" ", "-")
         if not slug.replace("-", "").replace(".", "").isalnum():
             raise InvalidInput(f"'{slug}' is not a DefiLlama protocol name.")
-        # The breakdown carries years of history, often megabytes, and regularly stalls. The total is a tiny request.
         try:
             total, _ = await self.http.get_json(f"{self.LLAMA}/tvl/{slug}", ttl=600)
         except HttpStatusError as exc:
@@ -171,15 +172,15 @@ class Reference:
             raise
         try:
             async with asyncio.timeout(self.BREAKDOWN_SECONDS):
-                d, _ = await self.http.get_json(f"{self.LLAMA}/protocol/{slug}", ttl=600)
+                d = await self.http.get_json_head(f"{self.LLAMA}/protocol/{slug}", before="chainTvls", ttl=600)
         except (ProviderError, TimeoutError):
-            note = "DefiLlama did not deliver the breakdown by chain in time; the total is current. Try again later."
+            note = "DefiLlama did not deliver the list of chains in time; the total is current. Try again later."
             return ProtocolTvl(name=slug, category=None, tvl_usd=total, chains=[], notes=[note])
-        # Skip entries such as 'borrowed' and 'Ethereum-staking', which are not part of headline TVL.
-        # The 'chains' list cannot be used for this: it is empty for multi-version protocols such as Aave.
-        chains = {k: v for k, v in d["currentChainTvls"].items() if k.rsplit("-", 1)[-1] not in _NOT_TVL}
-        return ProtocolTvl(name=d["name"], category=d.get("category"), tvl_usd=total,
-                           chains=sorted(chains, key=lambda c: -chains[c])[:10])  # fmt: skip
+        # Protocols with several versions list amounts per chain, mixed with entries such as 'borrowed' and
+        # 'Ethereum-staking' that are not part of TVL. Single protocols only name their chains.
+        amounts = {k: v for k, v in d.get("currentChainTvls", {}).items() if k.rsplit("-", 1)[-1] not in _NOT_TVL}
+        chains = sorted(amounts, key=lambda c: -amounts[c]) or d.get("chains", [])
+        return ProtocolTvl(name=d["name"], category=d.get("category"), tvl_usd=total, chains=chains)
 
     async def gas(self) -> GasPrice:
         params: dict[str, Any] = {"chainid": 1, "module": "gastracker", "action": "gasoracle"}

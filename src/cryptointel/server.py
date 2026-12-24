@@ -155,8 +155,8 @@ def create_server(app: App) -> MCPServer:
         """
         Current price, 24 h change and volume, spread, order book balance and depth for one asset.
 
-        depth_imbalance compares the two reported depths. book_imbalance is a different measure: it covers only the
-        five best levels, and nearer levels weigh more.
+        depth_imbalance is (bid - ask) / (bid + ask) of the two reported depths. top_5_weighted_imbalance uses only the
+        five best levels, and nearer levels weigh more, so the two often differ.
         """
         pair = pair_of(symbol)
         ticker, book = await asyncio.gather(app.market.ticker(pair, venue), app.market.book(pair, 100, venue))
@@ -226,7 +226,7 @@ def create_server(app: App) -> MCPServer:
     async def defi_protocol(
         slug: Annotated[str, Field(description="DefiLlama slug, such as aave or uniswap")],
     ) -> ProtocolTvl:
-        """Total value locked in one DeFi protocol, by chain. Borrowed and staked amounts are excluded."""
+        """Total value locked in one DeFi protocol, without borrowed and staked amounts, and the chains it runs on. If DefiLlama is slow, chains is empty and notes says so."""
         return await app.reference.protocol(slug)
 
     @tool(READ)
@@ -255,7 +255,11 @@ def create_server(app: App) -> MCPServer:
         symbols: Annotated[list[str] | None, Field(max_length=25, description="Defaults to ten large coins")] = None,
         interval: Interval = "4h",
     ) -> Scan:
-        """Compare trend, momentum and volume across many assets to find what stands out."""
+        """
+        Compare trend, momentum and volume across many assets to find what stands out.
+
+        trend is "up" only if EMA 20 > 50 > 200, "down" only if EMA 20 < 50 < 200, and otherwise "mixed".
+        """
         pairs = list(dict.fromkeys(pair_of(s) for s in symbols or MAJORS))
 
         async def row(pair: Pair) -> ScanRow:
@@ -316,7 +320,7 @@ def create_server(app: App) -> MCPServer:
     async def live_metrics(
         symbol: Annotated[str | None, Field(description="Leave out for every watched pair")] = None,
     ) -> list[StreamReport]:
-        """Order flow, taker share, VPIN and anomalies from running streams."""
+        """Order flow, taker share, VPIN, order book balance and anomalies from running streams. See market_snapshot for the imbalances."""
         streams = [app.streams.get(pair_of(symbol))] if symbol else app.streams.streams.values()
         return [s.report() for s in streams]
 

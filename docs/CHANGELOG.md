@@ -11,12 +11,16 @@ All notable changes to the Market Intelligence MCP Server project.
 - `stop_watching` said a stream had stopped although an anomaly alert restarted it. It now names the alert.
 - `trend` said "mixed" whenever price crossed the 20 EMA. It now follows the order of the averages only, and
   `price_vs_ema_20_pct` shows bounces and pullbacks.
-- `defi_protocol` failed when DefiLlama was slow. It now returns the total, with a note that the breakdown is missing.
+- `defi_protocol` downloaded up to 30 MB and often timed out. It now reads only the first few kilobytes, and still returns the
+  total, with a note, if the list of chains does not arrive.
 - An oversized order names the one limit that applies and the amount that would be allowed.
+
+### Changed
+- `book_imbalance` is now called `top_5_weighted_imbalance`, which is what it always measured.
 
 ### Added
 - `backtest_strategy` reports how many candles were used, and how many of them only chose parameters.
-- `depth_imbalance`, which can be recalculated from the reported depths. `book_imbalance` is unchanged and now explained.
+- `depth_imbalance`, which can be recalculated from the reported depths.
 - Notes when a venue does not publish a field, or when its last trade is outside the current quotes.
 
 ## [2.0.0] - 2026-12-24
