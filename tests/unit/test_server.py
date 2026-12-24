@@ -122,7 +122,8 @@ def test_stdout_carries_only_protocol_messages(tmp_path):
 
 LOCAL_TOOLS = {"watch_market", "place_paper_order", "portfolio_report", "portfolio_risk_report", "order_history",
                "create_alert", "live_metrics", "short_term_signal", "set_trading_halt", "list_alerts",
-               "triggered_alerts", "delete_alert", "stop_watching"}  # fmt: skip
+               "triggered_alerts", "delete_alert", "stop_watching", "protect_paper_position", "import_trades",
+               "my_trades_report", "forget_my_trades"}  # fmt: skip
 
 
 def live_server(tmp_path):
@@ -139,7 +140,8 @@ async def test_live_market_tools_over_stdio(tmp_path):
         ("defi_protocol", {"slug": "aave"}), ("ethereum_gas", {}), ("analyze_market", {"symbol": "BTC"}),
         ("technical_analysis", {"symbol": "ETH", "interval": "1d"}), ("scan_market", {}),
         ("backtest_strategy", {"symbol": "BTC", "strategy": "ema_cross"}), ("auto_paper_trade", {"symbol": "BTC"}),
-        ("signal_track_record", {}),
+        ("signal_track_record", {}), ("auto_trade_log", {}),
+        ("position_size_calculator", {"symbol": "BTC", "stop_price": 100}),
     ]  # fmt: skip
     async with Client(live_server(tmp_path)) as c:
         results = await asyncio.gather(*(call(c, name, **args) for name, args in calls))
@@ -162,6 +164,16 @@ async def test_live_account_streams_and_alerts_over_stdio(tmp_path):
             await ok("place_paper_order", symbol=asset, side="buy", usd_amount=5000)
         assert 0 < (await ok("portfolio_risk_report"))["var_95_1d_usd"] < 10_000
         assert len(await ok("order_history")) == 2
+        await ok("protect_paper_position", symbol="ETH", trail_pct=5)
+        assert (await ok("portfolio_report"))["protections"][0]["asset"] == "ETH"
+        path = tmp_path / "mine.csv"
+        path.write_text("time,pair,side,quantity,price,fee,fee_asset\n2024-03-01 12:00:00,ETH/BTC,buy,2,0.055,0.01,BNB\n"
+                        "2025-03-01 12:00:00,ETH/EUR,sell,1,2100,2,EUR\n")  # fmt: skip
+        report = await ok("import_trades", path=str(path), confirm=True)
+        assert report["new_trades"] == 2 and report["without_dollar_value"] == 0
+        assert (await ok("my_trades_report"))["holdings"][0]["asset"] == "ETH"
+        assert (await call(c, "portfolio_risk_report", account="mine"))["invested_pct"] == pytest.approx(100)
+        await ok("forget_my_trades", confirm=True)
         alert = await ok("create_alert", symbol="BTC", condition="price_above", threshold=1)
         live = (await ok("live_metrics", symbol="BTC"))[0]
         assert live["connected"] and live["last_update_age_seconds"] < 5

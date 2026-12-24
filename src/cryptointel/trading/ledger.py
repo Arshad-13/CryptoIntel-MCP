@@ -90,6 +90,7 @@ class Ledger:
         db.execute("UPDATE account SET cash = ?, realized_pnl = ?, fees = ?", (str(cash), str(realized), str(fees)))
         if position.quantity == 0:
             db.execute("DELETE FROM positions WHERE asset = ?", (position.asset,))
+            db.execute("DELETE FROM exits WHERE asset = ?", (position.asset,))  # must not hit a later position
         else:
             db.execute("INSERT OR REPLACE INTO positions VALUES (?, ?, ?)",
                        (position.asset, str(position.quantity), str(position.cost_basis)))  # fmt: skip
@@ -115,7 +116,7 @@ class Ledger:
         if not (cash.is_finite() and ZERO < cash <= Decimal(10**12)):
             raise InvalidInput("Starting cash must be a positive amount up to 1 trillion.")
         with self.storage.transaction() as db:
-            for table in ("account", "positions", "orders", "equity", "trading_days", "decisions"):
+            for table in ("account", "positions", "orders", "equity", "trading_days", "decisions", "exits"):
                 db.execute(f"DELETE FROM {table}")
             self._open(db, cash)
 

@@ -21,6 +21,57 @@ To use the newest unreleased code, replace `uvx cryptointel` with
 
 The server waits silently for a client. That is normal.
 
+**One-click file for Claude Desktop (experimental).** Each [release](https://github.com/Arshad-13/CryptoIntel-MCP/releases)
+has a `cryptointel.mcpb` file. Open it with Claude Desktop, or drag it into Settings > Extensions. Claude then manages
+Python itself. Some Microsoft Store versions of Claude Desktop have been reported to close the install window without
+installing; use the steps in the README there.
+
+## Alerts on your phone
+
+1. Install the free [ntfy](https://ntfy.sh) app and subscribe to a long random topic, such as `ci-8f3kq92hd7xm41`. Anyone who
+   knows the topic can read it, so treat it like a password.
+2. Put this line in a file named `.env` in the data folder (see [Settings](#settings)):
+
+   ```
+   CRYPTOINTEL_NTFY_TOPIC=ci-8f3kq92hd7xm41
+   ```
+
+3. Install the command and try it:
+
+   ```bash
+   uv tool install cryptointel
+   cryptointel notify-test
+   ```
+
+4. To check alerts and paper stops while your AI app is closed, every 5 minutes:
+
+   ```bash
+   cryptointel schedule            # --every 15 for another interval, --remove to stop
+   ```
+
+This uses Windows Task Scheduler, launchd or systemd. Nothing runs while the computer is off or asleep. Paper stops are
+replayed afterwards at the prices of that moment; an alert is only sent if its condition still holds at the next check.
+Anomaly alerts need live streams, so they work only while the server runs. The scheduled check reads settings from the `.env`
+file, not from your AI app's configuration. The Windows version is tested; macOS and Linux are not yet.
+
+For Telegram, create a bot with [@BotFather](https://t.me/BotFather), send it a message, and set
+`CRYPTOINTEL_TELEGRAM_BOT_TOKEN` and `CRYPTOINTEL_TELEGRAM_CHAT_ID`.
+
+## Importing your own trades
+
+Ask your assistant to import the file by its full path. It shows a preview first.
+
+| Exchange | File |
+|---|---|
+| Binance | Spot order > Trade history export |
+| Kraken | History > Export > Trades |
+| Coinbase | Transaction history (CSV) |
+| Anything else | A CSV with the header `time,pair,side,quantity,price,fee,fee_asset` |
+
+Example row: `2026-01-31 14:05:00,BTC/USDT,buy,0.01,43000,0.43,USDT`. Times are UTC. Sales are matched first in, first out.
+Deposits, withdrawals, staking rewards and margin trades are skipped and counted. The formats follow published
+descriptions of the exports; if yours is refused, please open an issue with the header line only.
+
 ## Settings
 
 All settings are optional. Set them under `env` in your client's configuration, or in a `.env` file in the data folder.
@@ -37,6 +88,9 @@ All settings are optional. Set them under `env` in your client's configuration, 
 | `CRYPTOINTEL_MAX_DAILY_LOSS_FRACTION` | `0.05` | Daily loss at which buying stops |
 | `CRYPTOINTEL_ALERT_INTERVAL_SECONDS` | `30` | How often alerts are checked |
 | `CRYPTOINTEL_ALERT_WEBHOOK_URL` | none | Discord or Slack webhook that receives fired alerts |
+| `CRYPTOINTEL_NTFY_TOPIC` | none | Topic for the ntfy phone app |
+| `CRYPTOINTEL_NTFY_SERVER` | `https://ntfy.sh` | Your own ntfy server |
+| `CRYPTOINTEL_TELEGRAM_BOT_TOKEN`, `CRYPTOINTEL_TELEGRAM_CHAT_ID` | none | Telegram bot that sends alerts |
 | `CRYPTOINTEL_COINGECKO_API_KEY` | none | Raises CoinGecko's rate limit |
 | `CRYPTOINTEL_ETHERSCAN_API_KEY` | none | Raises Etherscan's rate limit; without it, gas prices sometimes fail |
 | `CRYPTOINTEL_ENABLE_DEEPLOB` | `false` | Turns on the experimental model. Needs the `ml` extra |
@@ -45,6 +99,8 @@ The data folder is `%USERPROFILE%\.cryptointel` on Windows, `~/Library/Applicati
 `~/.local/share/cryptointel` on Linux. Delete it to remove everything the server has stored.
 
 ## Troubleshooting
+
+Start with `uvx cryptointel doctor`. It checks the exchanges, the data folder and whether Claude Desktop lists the server.
 
 - **The server does not appear in Claude Desktop.** Use the full path to `uvx` as `command` (`where uvx` on Windows,
   `which uvx` elsewhere), then restart the app completely.

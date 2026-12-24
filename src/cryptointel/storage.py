@@ -52,6 +52,12 @@ MIGRATIONS = [
         fee_asset TEXT NOT NULL, value_usd TEXT, fee_usd TEXT
     );
     """,
+    """
+    CREATE TABLE exits (
+        asset TEXT PRIMARY KEY, stop REAL, target REAL, trail_pct REAL, high REAL NOT NULL, created_at TEXT NOT NULL,
+        checked_at TEXT NOT NULL
+    );
+    """,
 ]
 
 

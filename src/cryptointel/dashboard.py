@@ -109,7 +109,7 @@ def render() -> None:
             table([{k: float(v) if k in ("requested", "filled", "average_price", "fee", "realized_pnl") and v is not None else v
                     for k, v in o.items()} for o in data["orders"]], "No orders yet.")  # fmt: skip
         with alerts:
-            st.caption("Alerts are checked only while the MCP server is running.")
+            st.caption("Alerts are checked while the MCP server runs, or on a schedule if you set one up.")
             table([a.model_dump(include={"pair", "condition", "threshold", "last_fired_at", "last_error"}) for a in data["rules"]],
                   "No active alerts.")  # fmt: skip
             table([e.model_dump(include={"time", "message", "read"}) for e in data["events"]], "Nothing has fired.")

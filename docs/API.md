@@ -92,14 +92,14 @@ Read-only.
 
 ## analyze_market
 
-One-call view of an asset: trend, momentum, order book, funding and sentiment, combined by a transparent checklist. Not a trained model and not advice. Views on the 1h interval are logged so signal_track_record can score them.
+One-call view of an asset: its slow trend, what bad days and weeks have cost, cautions, and market context. Not advice and not a forecast. The trend is one daily view per pair, logged so signal_track_record can score it.
 
 Changes state.
 
 | Argument | Type | Default | Notes |
 |---|---|---|---|
 | `symbol` | string | required | Asset or pair: BTC, bitcoin, BTC/USDT, ETH-USD |
-| `interval` | `1m`, `5m`, `15m`, `1h`, `4h`, `1d` | `1h` |  |
+| `interval` | `1m`, `5m`, `15m`, `1h`, `4h`, `1d` | `1d` | For the technical indicators only |
 
 ## technical_analysis
 
@@ -111,6 +111,21 @@ Read-only.
 |---|---|---|---|
 | `symbol` | string | required | Asset or pair: BTC, bitcoin, BTC/USDT, ETH-USD |
 | `interval` | `1m`, `5m`, `15m`, `1h`, `4h`, `1d` | `1h` |  |
+
+## position_size_calculator
+
+How much to buy so that being stopped out costs a chosen share of the account, fees included.
+
+Read-only.
+
+| Argument | Type | Default | Notes |
+|---|---|---|---|
+| `symbol` | string | required | Asset or pair: BTC, bitcoin, BTC/USDT, ETH-USD |
+| `stop_price` | number | required | Price at which the trade is given up |
+| `risk_pct` | number | `1` | Share of the account to lose if stopped, 1 = 1% |
+| `account_usd` | number | none | Leave out to use the paper account's value |
+| `entry_price` | number | none | Leave out to use the current ask |
+| `fee_bps` | number | none | Per side; 10 = 0.1% |
 
 ## scan_market
 
@@ -125,14 +140,14 @@ Read-only.
 
 ## backtest_strategy
 
-Walk-forward backtest of a long-or-flat strategy, with costs and a buy-and-hold comparison. Judge it by out_of_sample. in_sample_best is hindsight and always flatters.
+Walk-forward backtest of a long-or-flat strategy, with costs, compared with buy-and-hold and with random timing. Judge it by out_of_sample. in_sample_best is hindsight and always flatters. "trend" holds while the close is above its average; on the 1d interval that is the rule analyze_market describes.
 
 Read-only.
 
 | Argument | Type | Default | Notes |
 |---|---|---|---|
 | `symbol` | string | required | Asset or pair: BTC, bitcoin, BTC/USDT, ETH-USD |
-| `strategy` | `ema_cross`, `rsi_reversion`, `breakout` | required |  |
+| `strategy` | `trend`, `ema_cross`, `rsi_reversion`, `breakout` | required |  |
 | `interval` | `1m`, `5m`, `15m`, `1h`, `4h`, `1d` | `4h` |  |
 | `candles` | integer | `3000` | Total history. The first 40% only chooses parameters; the rest is scored |
 | `fee_bps` | number | `10` |  |
@@ -140,7 +155,7 @@ Read-only.
 
 ## signal_track_record
 
-How past analyze_market views turned out four hours later, against a baseline.
+How past analyze_market trend views turned out a week later, against a baseline.
 
 Read-only.
 
@@ -186,7 +201,7 @@ Changes state.
 
 ## create_alert
 
-Create a background alert on price, 24 h move, funding or order book anomalies (which also starts that pair's stream). Checked only while this server runs.
+Create a background alert on price, 24 h move, funding or order book anomalies (which also starts that pair's stream). Checked while this server runs, or also while it is closed after the user runs `cryptointel schedule` (not anomalies).
 
 Changes state.
 
@@ -243,7 +258,7 @@ Changes state.
 
 ## auto_paper_trade
 
-Analyse an asset, size a position by its volatility, and propose or place the paper trade.
+Apply the slow trend rule to one asset: hold above the 50-day average, cash below it. Proposes or places the paper trade, sized by what a bad week has cost. Every decision is kept in auto_trade_log.
 
 Changes state.
 
@@ -253,17 +268,44 @@ Changes state.
 | `max_equity_fraction` | number | `0.05` | Upper limit for the position, 0.05 = 5% |
 | `execute` | boolean | `False` | False only proposes the trade |
 
+## auto_trade_log
+
+Every auto_paper_trade decision and its reason, newest first, including decisions not to trade.
+
+Read-only.
+
+| Argument | Type | Default | Notes |
+|---|---|---|---|
+| `limit` | integer | `20` |  |
+
+## protect_paper_position
+
+Set a stop-loss, take-profit or trailing stop on a paper position. Replaces earlier ones; no values removes them. Checked every 30 seconds on one-minute candles while this server runs. Time missed while it was off is replayed at the prices of that moment.
+
+Changes state.
+
+| Argument | Type | Default | Notes |
+|---|---|---|---|
+| `symbol` | string | required | Asset or pair: BTC, bitcoin, BTC/USDT, ETH-USD |
+| `stop_price` | number | none | Sell everything if the price falls to this |
+| `take_profit_price` | number | none | Sell everything if the price rises to this |
+| `trail_pct` | number | none | Stop that follows the highest price since now, this many percent below it |
+
 ## portfolio_report
 
-Paper account value, cash, positions, and realized, unrealized and daily P&L at live prices.
+Paper account value, cash, positions, their stops, and realized, unrealized and daily P&L at live prices.
 
 Read-only.
 
 ## portfolio_risk_report
 
-Volatility, value at risk, drawdown and correlations of the paper account, from real daily returns.
+Volatility, value at risk, drawdown and correlations of an account, from real daily returns.
 
 Read-only.
+
+| Argument | Type | Default | Notes |
+|---|---|---|---|
+| `account` | `paper`, `mine` | `paper` | mine = the user's own coins from import_trades |
 
 ## order_history
 
@@ -296,8 +338,36 @@ Delete all paper positions, orders and history, and start again. Ask the user be
 | `confirm` | boolean | required |  |
 | `starting_cash` | number | none |  |
 
+## import_trades
+
+Read the user's real trades from a CSV export: Binance spot trade history, Kraken trades or Coinbase transactions. No exchange account is connected. Trades stay on this computer, but what you read from them goes to the AI provider, so show the preview and its privacy note first. Importing the same file twice adds nothing.
+
+Changes state.
+
+| Argument | Type | Default | Notes |
+|---|---|---|---|
+| `path` | string | required | Full path of a .csv file on this computer |
+| `confirm` | boolean | `False` | False only previews. Ask the user before using true |
+
+## my_trades_report
+
+The user's own imported trades: holdings, true cost, profit, fees, and a review of habits and results. Name what is unknown instead of filling it in, and do not turn this into a recommendation to trade.
+
+Read-only.
+
+## forget_my_trades
+
+Delete all imported trades from this computer. The CSV files stay. Ask the user before using this.
+
+**Deletes data.**
+
+| Argument | Type | Default | Notes |
+|---|---|---|---|
+| `confirm` | boolean | required |  |
+
 # Prompts
 
 - **daily_briefing**: A short daily briefing on one asset and the wider market.
 - **test_a_strategy**: Test a trading idea honestly before believing it.
 - **review_portfolio**: Review the paper account's performance and risk.
+- **review_my_trades**: Learn from your own imported trades.

@@ -104,9 +104,9 @@ class Http:
         try:
             response = await self._client.post(url, json=body)
         except httpx.HTTPError as exc:
-            raise ProviderError(f"Webhook could not be reached ({type(exc).__name__})") from None
+            raise ProviderError(f"{httpx.URL(url).host} could not be reached ({type(exc).__name__})") from None
         if not response.is_success:
-            raise ProviderError(f"Webhook answered HTTP {response.status_code}")
+            raise ProviderError(f"{httpx.URL(url).host} answered HTTP {response.status_code}")
 
     async def _fetch(self, url: str, params: Mapping[str, Any] | None, headers: Mapping[str, str] | None) -> Any:
         host = httpx.URL(url).host

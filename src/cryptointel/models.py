@@ -70,7 +70,7 @@ class Candles(Sourced):
 
 
 class CandleTable(Sourced):
-    """Candles as rows, which take about a third of the space of named fields."""
+    """Candles as rows, which take about half the space of named fields."""
 
     interval: str
     columns: list[str] = ["open_time_utc", "open", "high", "low", "close", "volume"]

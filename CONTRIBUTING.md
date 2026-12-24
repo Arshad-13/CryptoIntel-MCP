@@ -23,5 +23,5 @@ uv run python scripts/generate_api_docs.py      # if you changed a tool
 
 How the code is organised: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-To release, set the version in `pyproject.toml`, run `uv lock`, update `docs/CHANGELOG.md`, and push a tag such as
+To release, set the version in `pyproject.toml`, run `uv lock` and `uv run python scripts/build_bundle.py --sync`, update `docs/CHANGELOG.md`, and push a tag such as
 `v2.0.0`. The first release also needs a trusted publisher on PyPI for `release.yml` with the environment `pypi`.

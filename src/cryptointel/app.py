@@ -9,6 +9,7 @@ from .alerts import AlertCenter
 from .analytics.signals import Analyst
 from .config import Settings, adopt_legacy_data
 from .journal.journal import Journal
+from .notify import Notifier
 from .providers.exchanges import MarketData
 from .providers.http import Http
 from .providers.reference import Reference
@@ -16,6 +17,7 @@ from .storage import Storage
 from .streams import StreamHub
 from .trading.autopilot import Autopilot
 from .trading.broker import Broker
+from .trading.exits import ExitKeeper
 from .trading.ledger import Ledger
 
 log = logging.getLogger(__name__)
@@ -35,12 +37,15 @@ class App:
         self.broker = Broker(self.ledger, self.market, self.settings)
         self.analyst = Analyst(self.market, self.reference, self.storage)
         self.autopilot = Autopilot(self.broker, self.analyst)
+        self.exits = ExitKeeper(self.broker)
+        self.notifier = Notifier(self.http, self.settings)
         self.journal = Journal(self.storage, self.market)
-        self.alerts = AlertCenter(self.storage, self.market, self.reference, self.streams, self.http, self.settings)
+        self.alerts = AlertCenter(self.storage, self.market, self.reference, self.streams, self.notifier, self.settings)
 
     @asynccontextmanager
     async def running(self) -> AsyncIterator[None]:
-        tasks = [asyncio.create_task(self.alerts.run()), asyncio.create_task(self._housekeeping())]
+        tasks = [asyncio.create_task(self.alerts.run()), asyncio.create_task(self._watch_exits()),
+                 asyncio.create_task(self._housekeeping())]  # fmt: skip
         try:
             yield
         finally:
@@ -53,6 +58,20 @@ class App:
         await self.streams.close()
         await self.http.close()
         self.storage.close()
+
+    async def check_exits(self) -> list[str]:
+        messages = await self.exits.check()
+        for message in messages:
+            await self.notifier.send(message)
+        return messages
+
+    async def _watch_exits(self) -> None:
+        while True:
+            try:
+                await self.check_exits()
+            except Exception:
+                log.exception("Checking stops failed")
+            await asyncio.sleep(self.settings.alert_interval_seconds)
 
     async def _housekeeping(self) -> None:
         """Keep the equity history and signal outcomes current while nobody is asking."""

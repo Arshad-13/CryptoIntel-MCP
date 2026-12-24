@@ -15,6 +15,7 @@ from cryptointel.analytics.signals import Analyst
 from cryptointel.config import Settings
 from cryptointel.errors import InvalidInput, ProviderError
 from cryptointel.models import Book, Candle, Candles, Level, Trade, utcnow
+from cryptointel.notify import Notifier
 from cryptointel.providers.exchanges import INTERVALS
 from cryptointel.providers.reference import Sentiment
 from cryptointel.storage import Storage
@@ -185,7 +186,7 @@ class FakeHttp:
 def alerts(tmp_path):
     cfg = Settings(data_dir=tmp_path, alert_webhook_url="https://hooks.example/x")
     storage, market, http = Storage(cfg.database_path), FakeMarket(), FakeHttp()
-    center = AlertCenter(storage, market, None, streams.StreamHub(market), http, cfg)
+    center = AlertCenter(storage, market, None, streams.StreamHub(market), Notifier(http, cfg), cfg)
     yield center, market, http
     storage.close()
 

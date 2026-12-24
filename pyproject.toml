@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cryptointel"
-version = "2.1.0"
+version = "3.0.0"
 description = "MCP server for crypto market data, analysis, alerts and realistic paper trading"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -31,13 +31,14 @@ ml = ["onnxruntime>=1.17"]
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "hypothesis>=6.100", "ruff>=0.6", "mypy>=1.11"]
 
 [project.scripts]
-cryptointel = "cryptointel.server:main"
-cryptointel-mcp = "cryptointel.server:main"
+cryptointel = "cryptointel.cli:main"
+cryptointel-mcp = "cryptointel.cli:main"
 cryptointel-dashboard = "cryptointel.dashboard:main"
 
 [project.urls]
 Repository = "https://github.com/Arshad-13/CryptoIntel-MCP"
 Issues = "https://github.com/Arshad-13/CryptoIntel-MCP/issues"
+Privacy = "https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/PRIVACY.md"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/cryptointel"]

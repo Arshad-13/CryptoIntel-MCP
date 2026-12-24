@@ -12,8 +12,8 @@ from pydantic import BaseModel, Field
 from .config import Settings
 from .errors import InvalidInput, ProviderError
 from .models import utcnow
+from .notify import Notifier
 from .providers.exchanges import MarketData
-from .providers.http import Http
 from .providers.reference import Reference
 from .storage import Storage
 from .streams import StreamHub
@@ -38,17 +38,17 @@ class AlertRule(BaseModel):
 
 class AlertEvent(BaseModel):
     id: int
-    rule_id: int
+    rule_id: int = Field(description="0 for a paper position closed by its stop or take-profit")
     time: datetime
     message: str
     read: bool
 
 
 class AlertCenter:
-    def __init__(self, storage: Storage, market: MarketData, reference: Reference, streams: StreamHub, http: Http,
+    def __init__(self, storage: Storage, market: MarketData, reference: Reference, streams: StreamHub, notifier: Notifier,
                  settings: Settings):  # fmt: skip
         self.storage, self.market, self.reference = storage, market, reference
-        self.streams, self.http, self.settings = streams, http, settings
+        self.streams, self.notifier, self.settings = streams, notifier, settings
 
     async def create(
         self, symbol: str, condition: Condition, threshold: float | None = None, repeat_minutes: int | None = None
@@ -111,12 +111,13 @@ class AlertCenter:
                 log.exception("Alert check failed")
             await asyncio.sleep(self.settings.alert_interval_seconds)
 
-    async def check(self) -> list[str]:
-        """Evaluate every active rule once and return the messages that fired."""
+    async def check(self, streams: bool = True) -> list[str]:
+        """Evaluate every active rule once and return the messages that fired. Anomaly rules need live streams."""
         now = utcnow()
         due = [
             r for r in self.rules()
-            if r.last_fired_at is None or now - r.last_fired_at >= timedelta(minutes=r.repeat_minutes or 0)
+            if (streams or r.condition != "anomaly")
+            and (r.last_fired_at is None or now - r.last_fired_at >= timedelta(minutes=r.repeat_minutes or 0))
         ]  # fmt: skip
         # Rules for one pair share requests, because providers cache results for a few seconds
         results = await asyncio.gather(*(self._evaluate(r) for r in due), return_exceptions=True)
@@ -131,7 +132,7 @@ class AlertCenter:
             if isinstance(result, str) and self._fire(rule, result, now):
                 fired.append(result)
         for message in fired:
-            await self._notify(message)
+            await self.notifier.send(message)
         return fired
 
     async def _evaluate(self, rule: AlertRule) -> str | None:
@@ -169,15 +170,6 @@ class AlertCenter:
                 db.execute("INSERT INTO alert_events (rule_id, time, message) VALUES (?, ?, ?)",
                            (rule.id, now.isoformat(), message))  # fmt: skip
         return bool(updated)
-
-    async def _notify(self, message: str) -> None:
-        if (url := self.settings.alert_webhook_url) is None:
-            return
-        try:
-            # Discord reads 'content', Slack reads 'text'
-            await self.http.post_json(url.get_secret_value(), {"content": message, "text": message})
-        except ProviderError as exc:
-            log.warning("Alert webhook failed: %s", exc)
 
     @staticmethod
     def _rule(row: sqlite3.Row) -> AlertRule:

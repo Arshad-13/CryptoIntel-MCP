@@ -21,6 +21,7 @@ from cryptointel.app import App
 from cryptointel.config import Settings
 from cryptointel.errors import InvalidInput, NotListed, OrderRejected
 from cryptointel.models import utcnow
+from cryptointel.notify import Notifier
 from cryptointel.providers.reference import Derivatives, Reference
 from cryptointel.server import create_server
 from cryptointel.storage import Storage
@@ -155,7 +156,7 @@ def center(tmp_path, monkeypatch):
     monkeypatch.setattr(PairStream, "run", idle)
     cfg = Settings(data_dir=tmp_path)
     storage, market = Storage(cfg.database_path), FakeMarket()
-    yield AlertCenter(storage, market, FakeReference(), StreamHub(market), FakeHttp(), cfg)
+    yield AlertCenter(storage, market, FakeReference(), StreamHub(market), Notifier(FakeHttp(), cfg), cfg)
     storage.close()
 
 

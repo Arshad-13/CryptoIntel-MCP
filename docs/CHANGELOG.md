@@ -2,6 +2,30 @@
 
 All notable changes to the Market Intelligence MCP Server project.
 
+## [3.0.0] - Unreleased
+
+### Removed
+- `analyze_market` no longer says buy, sell or hold. On seven years of history that checklist had no usable edge, and three of
+  its factors pointed the wrong way. See `EVIDENCE.md`.
+
+### Changed
+- `analyze_market` describes the slow trend, what bad days and weeks have cost, and cautions. Indicators, funding and
+  sentiment are context only. Its default interval is now one day.
+- `auto_paper_trade` holds a coin above its 50-day average and sells it below, sized by what a bad week has cost.
+- `price_history` returns rows instead of named fields, which takes about half the space.
+- `signal_track_record` scores the trend after a week and asks for 1,000 results instead of 100.
+- The `cryptointel` command has subcommands: `doctor`, `check`, `schedule` and `notify-test`. Without one it is the server.
+
+### Added
+- `import_trades`, `my_trades_report` and `forget_my_trades`: review your real trades from a CSV, without connecting an account.
+- `position_size_calculator`.
+- `protect_paper_position`: stop-loss, take-profit and trailing stops, replayed after a break.
+- `auto_trade_log`: every automated decision and its reason.
+- Alerts through ntfy and Telegram, and a scheduled check for when your AI app is closed.
+- Backtests of up to 20,000 candles, a `trend` strategy, and a comparison with random timing.
+- `portfolio_risk_report` for your own coins.
+- An MCP Registry entry, an experimental one-click bundle, and a privacy page.
+
 ## [2.1.0] - 2026-12-24
 
 ### Fixed
