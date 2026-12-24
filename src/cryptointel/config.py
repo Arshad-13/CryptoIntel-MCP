@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     # Alerts
     alert_interval_seconds: float = Field(30, ge=5)
     alert_webhook_url: SecretStr | None = None
+    ntfy_topic: SecretStr | None = None  # anyone who knows the topic can read it, so it works like a password
+    ntfy_server: str = "https://ntfy.sh"
+    telegram_bot_token: SecretStr | None = None
+    telegram_chat_id: SecretStr | None = None
 
     # Off until the model clearly beats the heuristic on current data; see docs/MODEL.md
     enable_deeplob: bool = False

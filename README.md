@@ -1,6 +1,9 @@
 # CryptoIntel MCP
 
-Live crypto market data, analysis, alerts and realistic paper trading for Claude and other MCP clients.
+<!-- mcp-name: io.github.Arshad-13/cryptointel -->
+
+Crypto market data, honest analysis, a review of your own trades, alerts and realistic paper trading for Claude and other
+MCP clients.
 
 It needs no API keys and cannot trade real money. Everything runs on your own computer.
 
@@ -29,10 +32,12 @@ More options, settings and troubleshooting: [docs/INSTALLATION.md](https://githu
 ## What you can ask
 
 - "How is the crypto market today?"
-- "What do you think about ETH right now, and what contradicts that view?"
+- "What is the trend in ETH, and how much could I lose in a bad week?"
+- "I want to buy SOL with a stop at 95 and risk 1% of $3,000. How much is that?"
+- "Import my trades from C:\\Users\\me\\Downloads\\trades.csv and tell me what I could do better."
 - "Which of the big coins stand out on the 4-hour chart?"
 - "Would a moving-average crossover on SOL have beaten just holding it?"
-- "Buy $2,000 of BTC in the paper account, then show me my risk."
+- "Buy $2,000 of BTC in the paper account with a 10% trailing stop."
 - "Tell me when BTC funding goes above 0.05%."
 
 ## What it does
@@ -40,21 +45,27 @@ More options, settings and troubleshooting: [docs/INSTALLATION.md](https://githu
 | Area | Details |
 |---|---|
 | Market data | Binance, Kraken and Coinbase. Every result names its venue, pair and time, and says so if another venue had to be used |
-| Analysis | Indicators, order book, funding and sentiment combined by a transparent checklist, with every factor shown |
-| Track record | Views on the 1-hour chart are logged and scored four hours later against a baseline |
-| Backtests | Fees, slippage, next-candle execution, walk-forward parameters and a buy-and-hold comparison |
+| Analysis | The slow trend, what bad days and weeks have cost, and what argues against relying on it. Never "buy" or "sell" |
+| Position size | How much to buy so that being wrong costs what you chose, fees included |
+| Your own trades | Import a CSV from Binance, Kraken or Coinbase: holdings, true cost, fees, habits, and a comparison with bitcoin. No account is connected |
+| Backtests | Fees, slippage, walk-forward parameters, and a comparison with holding and with 500 random timings |
 | Live streams | Order flow, taker share, VPIN, and anomalies judged against each pair's own recent behaviour |
-| Alerts | Price, 24 h move, funding and anomalies, with an optional Discord or Slack webhook |
-| Paper trading | Fills walk the live order book. Average-cost accounting, position and daily loss limits, and a halt switch |
+| Alerts | Price, 24 h move, funding and anomalies, sent to your phone (ntfy, Telegram), Discord or Slack |
+| Paper trading | Fills walk the live order book. Stop-loss, take-profit and trailing stops, loss limits, a halt switch, and a log of every automated decision |
 | Dashboard | A local page showing the same account: `uvx --from "cryptointel[dashboard]" cryptointel-dashboard` |
 
 All tools and their arguments: [docs/API.md](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/API.md).
 
 ## Limits you should know
 
-- **Not financial advice.** No strategy or signal here has been shown to be profitable.
-- Alerts, streams and signal scoring only work while the server is running, which normally means while your MCP client is open.
+- **Not financial advice.** The slow trend passed one test on past prices, narrowly, and still fell 72% at worst. The old
+  buy/sell checklist failed its test and was removed. All numbers: [docs/EVIDENCE.md](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/EVIDENCE.md).
+- Alerts and paper stops are checked while your MCP client is open. To check them while it is closed, see
+  [Alerts on your phone](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/INSTALLATION.md#alerts-on-your-phone). The computer has to be on.
+- Imported trades stay on your computer, but what the assistant reads from them goes to your AI provider:
+  [PRIVACY.md](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/PRIVACY.md).
 - Live streams use Binance only, which is unavailable in some countries. The other tools then use Kraken or Coinbase.
+- The paper account is long only: no short positions, leverage or futures.
 - Paper fills cannot model your own effect on the market or a queue of resting limit orders.
 - A DeepLOB neural network is included but off by default. [docs/MODEL.md](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/MODEL.md) explains why, with measurements.
 

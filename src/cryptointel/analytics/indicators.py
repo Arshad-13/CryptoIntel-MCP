@@ -67,7 +67,7 @@ class TechnicalReport(BaseModel):
     interval: str
     candles_used: int
     last_close: float
-    ema_20: float
+    ema_20: float = Field(description="Exponential averages of this interval's closes, which weigh recent candles more")
     ema_50: float
     ema_200: float | None
     trend: str = Field(description="up if EMA 20 > 50 > 200, down if 20 < 50 < 200, otherwise mixed")

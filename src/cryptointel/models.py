@@ -69,6 +69,23 @@ class Candles(Sourced):
     candles: list[Candle]
 
 
+class CandleTable(Sourced):
+    """Candles as rows, which take about half the space of named fields."""
+
+    interval: str
+    columns: list[str] = ["open_time_utc", "open", "high", "low", "close", "volume"]
+    rows: list[list[str | float]]
+
+    @classmethod
+    def of(cls, data: Candles) -> "CandleTable":
+        rows: list[list[str | float]] = [
+            [f"{c.open_time:%Y-%m-%d %H:%M}", c.open, c.high, c.low, c.close, float(f"{c.volume:.5g}")]
+            for c in data.candles
+        ]
+        return cls(venue=data.venue, pair=data.pair, fetched_at=data.fetched_at, notes=data.notes,
+                   interval=data.interval, rows=rows)  # fmt: skip
+
+
 class Trade(BaseModel):
     model_config = ConfigDict(frozen=True)
     time: datetime

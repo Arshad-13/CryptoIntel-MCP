@@ -1,6 +1,7 @@
 # Dashboard
 
-A read-only page showing the paper account: equity over time, holdings, orders, alerts and the signal track record.
+A read-only page showing the paper account: equity over time, holdings, orders, alerts and the trend track record. Hover over
+a table to download it as a CSV file.
 
 ```bash
 uvx --from "cryptointel[dashboard]" cryptointel-dashboard

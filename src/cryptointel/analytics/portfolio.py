@@ -8,7 +8,6 @@ from pydantic import BaseModel, Field
 from ..errors import InvalidInput, ProviderError
 from ..providers.exchanges import MarketData
 from ..symbols import Pair
-from ..trading.broker import PortfolioReport
 
 DAYS = 180
 MIN_DAYS = 60
@@ -35,12 +34,15 @@ class PortfolioRisk(BaseModel):
     note: str = "Based on past returns of today's holdings. Future losses can be larger."
 
 
-async def portfolio_risk(report: PortfolioReport, market: MarketData, quote: str) -> PortfolioRisk:
-    if not report.holdings:
-        raise InvalidInput("The paper account holds no positions, so there is no market risk to measure.")
-    if report.equity_usd is None:
+async def portfolio_risk(
+    holdings: dict[str, float | None], equity: float | None, market: MarketData, quote: str
+) -> PortfolioRisk:
+    """`holdings` maps each asset to its dollar value."""
+    if not holdings:
+        raise InvalidInput("The account holds no positions, so there is no market risk to measure.")
+    if equity is None or None in holdings.values():
         raise ProviderError("The account cannot be valued because a holding has no live price.")
-    assets = [h.asset for h in report.holdings]
+    assets = list(holdings)
     history = await asyncio.gather(*(market.candles(Pair(a, quote), "1d", DAYS) for a in assets))
 
     closes = [{c.open_time.date(): c.close for c in h.candles} for h in history]
@@ -49,8 +51,8 @@ async def portfolio_risk(report: PortfolioReport, market: MarketData, quote: str
         raise ProviderError(f"Only {len(days)} shared days of price history; {MIN_DAYS} are needed.")
     prices = np.array([[c[d] for d in days] for c in closes])
     returns = prices[:, 1:] / prices[:, :-1] - 1
-    weights = np.array([(h.value_usd or 0) / report.equity_usd for h in report.holdings])
-    return summarize(assets, returns, weights, report.equity_usd)
+    weights = np.array([(value or 0) / equity for value in holdings.values()])
+    return summarize(assets, returns, weights, equity)
 
 
 def summarize(assets: list[str], returns: np.ndarray, weights: np.ndarray, equity: float) -> PortfolioRisk:

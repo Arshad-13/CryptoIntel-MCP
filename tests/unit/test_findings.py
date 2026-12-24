@@ -1,7 +1,6 @@
 """Regressions for problems found while using 2.0.0 through Claude, and coverage for what was verified by hand."""
 
 import asyncio
-import json
 from datetime import timedelta
 
 import httpx
@@ -22,6 +21,7 @@ from cryptointel.app import App
 from cryptointel.config import Settings
 from cryptointel.errors import InvalidInput, NotListed, OrderRejected
 from cryptointel.models import utcnow
+from cryptointel.notify import Notifier
 from cryptointel.providers.reference import Derivatives, Reference
 from cryptointel.server import create_server
 from cryptointel.storage import Storage
@@ -71,15 +71,14 @@ def test_backtest_says_when_the_venue_returned_less_than_requested():
 
 @pytest.mark.parametrize("fraction", [0.02, 0.05])
 @pytest.mark.parametrize("execute", [False, True])
-async def test_autopilot_states_the_risk_of_the_actual_position(tmp_path, monkeypatch, fraction, execute):
+async def test_autopilot_states_the_risk_of_the_actual_position(tmp_path, fraction, execute):
     broker, _ = make(tmp_path)
     broker.market = AnalystMarket()
-    monkeypatch.setattr("cryptointel.analytics.signals.combine", lambda factors: ("buy", 0.5))
     r = await Autopilot(broker, Analyst(broker.market, FakeReference(), broker.ledger.storage)).run(
         "BTC", fraction, execute
     )
     usd = r.order.value_usd if execute else r.proposed_usd
-    loss = usd * 2 * r.view.technicals.atr_pct / 100
+    loss = usd * r.view.losses.bad_week_pct / 100
     assert f"${loss:,.2f}" in r.explanation and f"{loss / 100_000:.2%} of equity" in r.explanation
     broker.ledger.storage.close()
 
@@ -157,7 +156,7 @@ def center(tmp_path, monkeypatch):
     monkeypatch.setattr(PairStream, "run", idle)
     cfg = Settings(data_dir=tmp_path)
     storage, market = Storage(cfg.database_path), FakeMarket()
-    yield AlertCenter(storage, market, FakeReference(), StreamHub(market), FakeHttp(), cfg)
+    yield AlertCenter(storage, market, FakeReference(), StreamHub(market), Notifier(FakeHttp(), cfg), cfg)
     storage.close()
 
 
@@ -166,8 +165,7 @@ async def test_a_stream_an_alert_needs_cannot_be_stopped_by_surprise(center):
     with pytest.raises(InvalidInput, match=f"alert {rule.id}"):
         await center.stop_stream(BTC)
     assert BTC in center.streams.streams
-    center.delete(rule.id)
-    await center.stop_stream(BTC)
+    assert await center.delete(rule.id) == ["BTC/USDT"]
     await center.check()
     assert center.streams.streams == {}
     with pytest.raises(InvalidInput, match="No stream"):
@@ -307,17 +305,19 @@ async def test_every_alert_condition_fires(center, monkeypatch):
         ("funding_pct", 0.1),
     ):
         await center.create("BTC", condition, threshold)
-    await center.create("BTC", "anomaly")
+    rule = await center.create("BTC", "anomaly")
     assert len(await center.check()) == 4  # nothing unusual on the stream yet
-    center.streams.get(BTC).anomalies.append(Anomaly(kind="spread_shock", time=utcnow(), message="wide", ratio=9))
+    center.streams.get(BTC).anomalies.append(
+        Anomaly(kind="spread_shock", time=rule.created_at, message="wide", ratio=9)
+    )
     assert await center.check() == ["BTC/USDT: wide"] and center.rules() == []
 
 
 async def test_track_record_with_a_long_history(tmp_path):
     broker, _ = make(tmp_path)
     analyst = Analyst(AnalystMarket(), FakeReference(), broker.ledger.storage)
-    rows = [((utcnow() - timedelta(days=9, hours=i)).isoformat(), "BTC/USDT", "checklist-v1",
-             "buy" if i % 2 else "sell", 0.5, 100.0, 14_400, 1.0 if i < 90 else -1.0) for i in range(120)]  # fmt: skip
+    rows = [((utcnow() - timedelta(days=9, hours=i)).isoformat(), "BTC/USDT", "trend-50d",
+             "up" if i % 2 else "down", 0.0, 100.0, 604_800, 1.0 if i < 90 else -1.0) for i in range(120)]  # fmt: skip
     broker.ledger.storage.db.executemany(
         "INSERT INTO signals (time, pair, source, direction, strength, price, horizon_seconds, return_pct) VALUES (?,?,?,?,?,?,?,?)",
         rows,
@@ -325,7 +325,7 @@ async def test_track_record_with_a_long_history(tmp_path):
     (r,) = await analyst.track_record()
     # Rises: 45 buys right, 45 sells wrong. Falls: 15 sells right, 15 buys wrong.
     assert (r.scored, r.waiting, r.hit_rate_pct, r.baseline_up_rate_pct) == (120, 0, 50, 75)
-    assert r.average_return_pct == 0 and "Too few" not in r.verdict
+    assert r.average_return_pct == 0 and "120 of at least 1000" in r.verdict
     broker.ledger.storage.close()
 
 
@@ -376,12 +376,3 @@ async def test_error_paths_are_errors(connect, tool, args):
     async with connect() as client:
         result = await client.call_tool(tool, args)
         assert result.is_error and "Internal error" not in result.content[0].text
-
-
-async def test_strength_is_the_weighted_sum_of_the_factors(tmp_path):
-    broker, _ = make(tmp_path)
-    view = await Analyst(AnalystMarket(), FakeReference(), broker.ledger.storage).view(BTC)
-    total = sum(f.weight for f in view.factors)
-    assert view.strength == pytest.approx(sum(f.score * f.weight for f in view.factors) / total, abs=1e-3)
-    json.dumps(view.model_dump(mode="json"))
-    broker.ledger.storage.close()

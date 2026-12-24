@@ -39,6 +39,29 @@ MIGRATIONS = [
     );
     CREATE INDEX signals_open ON signals (pair, time) WHERE return_pct IS NULL;
     """,
+    """
+    CREATE TABLE decisions (
+        id INTEGER PRIMARY KEY, time TEXT NOT NULL, pair TEXT NOT NULL, outcome TEXT NOT NULL,
+        explanation TEXT NOT NULL, price REAL NOT NULL, trend TEXT NOT NULL, usd REAL, order_id INTEGER
+    );
+    """,
+    """
+    CREATE TABLE my_trades (
+        id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, source TEXT NOT NULL, time TEXT NOT NULL, base TEXT NOT NULL,
+        quote TEXT NOT NULL, side TEXT NOT NULL, quantity TEXT NOT NULL, price TEXT NOT NULL, fee TEXT NOT NULL,
+        fee_asset TEXT NOT NULL, value_usd TEXT, fee_usd TEXT
+    );
+    """,
+    """
+    CREATE TABLE exits (
+        asset TEXT PRIMARY KEY, stop REAL, target REAL, trail_pct REAL, high REAL NOT NULL, created_at TEXT NOT NULL,
+        checked_at TEXT NOT NULL
+    );
+    """,
+    """
+    ALTER TABLE exits ADD COLUMN looked_at TEXT;
+    ALTER TABLE exits ADD COLUMN error TEXT;
+    """,
 ]
 
 

@@ -34,6 +34,9 @@ def recorded(request: httpx.Request) -> httpx.Response:
         kind = {"premiumIndex": "premium", "openInterest": "oi", "fundingRate": "fund",
                 "globalLongShortAccountRatio": "ls"}[path.rsplit("/", 1)[1]]  # fmt: skip
         return httpx.Response(200, json=fixture(f"fut_{kind}"))
+    if host == "api.alternative.me":
+        row = {"value": "31", "value_classification": "Fear", "timestamp": "1798070400"}
+        return httpx.Response(200, json={"data": [row]})
     raise AssertionError(f"Unexpected request: {request.url}")
 
 

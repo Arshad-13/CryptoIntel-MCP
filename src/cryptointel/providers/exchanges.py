@@ -13,7 +13,7 @@ from ..symbols import Pair
 from .http import Http, HttpStatusError
 
 INTERVALS = {"1m": 60, "5m": 300, "15m": 900, "1h": 3600, "4h": 14_400, "1d": 86_400}
-MAX_CANDLES = 5_000
+MAX_CANDLES = 20_000
 T = TypeVar("T", bound=Sourced)
 
 

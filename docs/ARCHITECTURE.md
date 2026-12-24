@@ -1,14 +1,18 @@
 # Architecture
 
 ```
+cli.py               the command line: server, doctor, check, schedule, notify-test
 server.py            tools and prompts; turns known errors into readable messages
 dashboard.py         read-only Streamlit page on the same database
   app.py             builds every service once; runs alerts, valuations and signal scoring in the background
     providers/       HTTP client, exchange adapters, reference data
     streams.py       live Binance books and trades, one independent state per pair
-    analytics/       indicators, order book metrics, anomalies, signals, backtests, portfolio risk
-    trading/         ledger, risk rules, broker, autopilot
+    analytics/       slow trend, indicators, order book metrics, anomalies, backtests, portfolio risk
+    trading/         ledger, risk rules, broker, position size, stops, autopilot
+    journal/         the user's own trades: CSV formats, first-in-first-out accounting, review
     alerts.py        alert rules and events
+    notify.py        phone and chat messages
+    schedule.py      the operating system's scheduler
     ml/              DeepLOB (off by default)
     storage.py       SQLite with versioned migrations
 ```
@@ -23,6 +27,9 @@ dashboard.py         read-only Streamlit page on the same database
   firing the same alert twice.
 - **No state is shared between pairs.**
 - **Nothing looks ahead.** Tests change future candles and confirm that past signals stay the same.
+- **Nothing is called a signal without a test.** Pass marks are committed before the test runs; see `EVIDENCE.md`.
+- **Unknown stays unknown.** Imported sales without a known purchase get no profit figure.
+- **Text from strangers is data.** Coin names and descriptions go through `clean()`.
 - **Stdout belongs to the protocol.** Logs go to stderr.
 
 ## Adding things
