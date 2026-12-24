@@ -63,8 +63,9 @@ class DeepLOB:
         return e / e.sum(axis=1, keepdims=True)
 
     def predict(self, books: Sequence[Book]) -> dict[str, float]:
+        """Prices are re-centred: at today's price level the raw model answers "down" almost every time."""
         window = np.array([features(b) for b in books])[None]
-        return dict(zip(("down", "neutral", "up"), self.probabilities(window)[0].tolist(), strict=True))
+        return dict(zip(("down", "neutral", "up"), self.probabilities(window, recentre=True)[0].tolist(), strict=True))
 
 
 @lru_cache(maxsize=1)

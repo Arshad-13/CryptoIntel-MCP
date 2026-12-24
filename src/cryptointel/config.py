@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     alert_interval_seconds: float = Field(30, ge=5)
     alert_webhook_url: SecretStr | None = None
 
-    # Off until the model beats its baselines on current data; see docs/MODEL.md
+    # Off until the model clearly beats the heuristic on current data; see docs/MODEL.md
     enable_deeplob: bool = False
 
     @property

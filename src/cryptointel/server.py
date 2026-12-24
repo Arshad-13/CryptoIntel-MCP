@@ -320,14 +320,14 @@ def create_server(app: App) -> MCPServer:
             raise ProviderError(f"No fresh data for {stream.pair} yet. Try again in a few seconds.")
         probabilities = None
         if not app.settings.enable_deeplob:
-            status = "off: it did not beat the heuristic on current data (docs/MODEL.md)"
+            status = "off: not yet shown to be better than the heuristic (docs/MODEL.md)"
         elif str(stream.pair) != "BTC/USDT":
             status = "not available: the model was trained on BTC/USDT only"
         elif len(stream.snapshots) < deeplob.WINDOW:
             status = f"warming up: {len(stream.snapshots)} of {deeplob.WINDOW} snapshots"
         else:
             probabilities = await asyncio.to_thread(deeplob.load().predict, list(stream.snapshots))
-            status = "experimental: it did not beat the heuristic on current data (docs/MODEL.md)"
+            status = "experimental: not yet shown to be better than the heuristic (docs/MODEL.md)"
         value = pressure(book)
         return ShortTermSignal(pair=str(stream.pair), direction=direction(value), pressure=round(value, 3), mid=book.mid,
                                data_age_seconds=age, deeplob=probabilities, deeplob_status=status)  # fmt: skip

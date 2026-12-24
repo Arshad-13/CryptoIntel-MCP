@@ -2,12 +2,15 @@
 Release gate for DeepLOB: does it beat simple baselines on data it has never seen?
 
 Usage: python scripts/evaluate_deeplob.py RECORDING.jsonl
-Each line of the recording is [receive_time, update_id, bids, asks] with at least 10 levels.
+Make a recording with scripts/record_books.py. Each line is [receive_time, update_id, bids, asks] with at least 10 levels.
 
 The criteria were fixed before the evaluation was first run. A variant passes only if
   1. its accuracy beats always answering "neutral", with the 95% block-bootstrap interval above zero, and
   2. its macro F1 beats the microprice heuristic, whose threshold is tuned on the first 30% of the data.
 Everything is scored on the last 70%.
+
+The interval for the F1 lead over the heuristic was added after the first full run. It is reported, but is not part of
+the gate.
 """
 
 import json
@@ -97,6 +100,12 @@ def main(path):
     for name in ("deeplob_raw", "deeplob_recentred"):
         r = result[name]
         r["passes_gate"] = r["gain_over_neutral_95ci"][0] > 0 and r["macro_f1"] > result["heuristic"]["macro_f1"]
+        yt, pt, ht = y[test], outputs[name][0][test], outputs["heuristic"][0][test]
+        starts, leads = np.arange(0, len(yt), BLOCK), []
+        for _ in range(1000):
+            pick = np.concatenate([np.arange(b, min(b + BLOCK, len(yt))) for b in rng.choice(starts, len(starts))])
+            leads.append(macro_f1(yt[pick], pt[pick]) - macro_f1(yt[pick], ht[pick]))
+        r["f1_lead_over_heuristic_95ci"] = [round(float(v), 4) for v in np.percentile(leads, [2.5, 97.5])]
     print(json.dumps({
         "rows": len(x), "feed_gaps": int(segment.max()), "test_windows": int(test.sum()),
         "label_shares": [round(float((y[test] == c).mean()), 3) for c in range(3)],
