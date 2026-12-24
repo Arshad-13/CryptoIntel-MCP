@@ -179,7 +179,8 @@ def read_file(path_text: str) -> str:
         raise InvalidInput("Only .csv files can be imported.")
     if not path.is_file():
         raise InvalidInput(
-            "There is no file at that path. Give the full path, for example C:\\Users\\you\\Downloads\\trades.csv."
+            "There is no file at that path. Give the full path, for example C:\\Users\\you\\Downloads\\trades.csv on Windows, "
+            "/Users/you/Downloads/trades.csv on macOS or /home/you/Downloads/trades.csv on Linux."
         )
     if path.stat().st_size > MAX_BYTES:
         raise InvalidInput(f"The file is larger than {MAX_BYTES // 1_000_000} MB. Export a shorter period.")

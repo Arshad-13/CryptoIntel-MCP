@@ -8,6 +8,16 @@ Follow the two-step setup in the [README](../README.md#install). A complete exam
 [claude_desktop_config.json](claude_desktop_config.json). **Merge it into your existing file; replacing the whole file
 would remove your other servers.**
 
+**Cursor:** add the same entry inside `mcpServers` in `~/.cursor/mcp.json`.
+
+**VS Code:** run this once, or add the entry under `servers` in `.vscode/mcp.json`.
+
+```bash
+code --add-mcp "{\"name\":\"cryptointel\",\"command\":\"uvx\",\"args\":[\"cryptointel\"]}"
+```
+
+**Any other MCP client:** it is a local (stdio) server with the command `uvx` and the argument `cryptointel`.
+
 To run from a clone instead:
 
 ```bash

@@ -18,13 +18,16 @@ HISTORY = 400
 MIN_RISK_DAYS = 60
 EVIDENCE = (
     "In a test on 318 listings (2020 to 2026) with pass marks fixed in advance, holding only above the 50-day average "
-    "added about 21% a year over the same exposure without timing (95% interval +1% to +43%). It still fell 72% at worst."
+    "added about 21% a year over the same exposure without timing (95% interval +1% to +43%). It still fell 72% at worst. "
+    "Method and full results: https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/EVIDENCE.md"
 )
 
 
 class Trend(BaseModel):
     state: Literal["above", "below", "unknown"] = Field(description="Last daily close against its 50-day average")
-    average_50d: float | None
+    sma_50d: float | None = Field(
+        description="Simple average of the last 50 daily closes, which the rule uses. technicals.ema_50 is another kind of average"
+    )
     distance_pct: float | None = Field(description="How far the last daily close is from the average")
     days_in_state: int | None = Field(description="Daily closes in a row on this side")
     evidence: str = EVIDENCE
@@ -53,12 +56,12 @@ def above_average(close: Series, length: int) -> Series:
 def trend(daily: Candles) -> Trend:
     close = np.array([c.close for c in daily.candles])
     if len(close) < LENGTH:
-        return Trend(state="unknown", average_50d=None, distance_pct=None, days_in_state=None)
+        return Trend(state="unknown", sma_50d=None, distance_pct=None, days_in_state=None)
     side = above_average(close, LENGTH)[LENGTH - 1 :]
     changes = np.flatnonzero(side != side[-1])
     average = float(close[-LENGTH:].mean())
     return Trend(
-        state="above" if side[-1] else "below", average_50d=average, distance_pct=float(close[-1] / average - 1) * 100,
+        state="above" if side[-1] else "below", sma_50d=average, distance_pct=float(close[-1] / average - 1) * 100,
         days_in_state=len(side) - (int(changes[-1]) + 1 if len(changes) else 0),
     )  # fmt: skip
 

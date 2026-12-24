@@ -177,12 +177,15 @@ class Analyst:
             done = [(r["direction"], r["return_pct"]) for r in rows if r["return_pct"] is not None]
             gains = [move if side in ("up", "buy") else -move for side, move in done]
             n = len(done)
+            retired = source != SOURCE
             records.append(TrackRecord(
                 source=source, scored=n, waiting=len(rows) - n, horizon_hours=horizon / 3600,
                 hit_rate_pct=100 * sum(g > 0 for g in gains) / n if n else None,
                 average_return_pct=sum(gains) / n if n else None,
                 baseline_up_rate_pct=100 * sum(m > 0 for _, m in done) / n if n else None,
-                verdict=f"Too few results to judge: {n} of at least {MIN_SCORED}. See docs/EVIDENCE.md for the test on past prices."
+                verdict="From the buy/sell checklist of versions 2.0 and 2.1, which failed its test and was removed. Kept for reference."
+                if retired
+                else f"Too few results to judge: {n} of at least {MIN_SCORED}. See docs/EVIDENCE.md for the test on past prices."
                 if n < MIN_SCORED
                 else "Compare the hit rate with the baseline, and the average return with trading costs.",
             ))  # fmt: skip

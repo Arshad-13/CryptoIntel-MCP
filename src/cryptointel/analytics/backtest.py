@@ -27,6 +27,10 @@ NDArrayBool = NDArray[np.bool_]
 FOLDS = 4
 MIN_CANDLES = 500
 RANDOM_RUNS = 500
+LUCK = (
+    f"beats_random_timing_pct: the same trades were shifted to {RANDOM_RUNS} random moments, and this share of them had a lower "
+    "Sharpe ratio. Below 95, the timing may be luck."
+)
 
 
 def _ema_cross(close: Series, fast: int, slow: int) -> Series:
@@ -197,7 +201,7 @@ def backtest(
         pair=data.pair, venue=data.venue, interval=data.interval, strategy=strategy, start=rows[first].open_time,
         end=rows[-1].open_time, cost_per_side_bps=fee_bps + slippage_bps, out_of_sample=out, buy_and_hold=hold,
         in_sample_best=best, folds=folds, beats_random_timing_pct=luck, verdict=_verdict(out, hold, luck),
-        caveats=[split, *short, *data.notes, "Past results do not predict future results.",
+        caveats=[split, *short, *data.notes, *([LUCK] if luck is not None else []), "Past results do not predict future results.",
                  "One market period is one sample; try other periods, pairs and intervals before trusting it."],
     )  # fmt: skip
 

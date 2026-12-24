@@ -11,20 +11,29 @@ All notable changes to the Market Intelligence MCP Server project.
 ### Changed
 - `analyze_market` describes the slow trend, what bad days and weeks have cost, and cautions. Indicators, funding and
   sentiment are context only. Its default interval is now one day.
-- `auto_paper_trade` holds a coin above its 50-day average and sells it below, sized by what a bad week has cost.
-- `price_history` returns rows instead of named fields, which takes about half the space.
-- `signal_track_record` scores the trend after a week and asks for 1,000 results instead of 100.
+- `analyze_market` returns `summary`, `trend`, `losses` and `cautions`. `direction`, `strength` and `factors` are gone.
+- `auto_paper_trade` follows one rule: it buys a coin above its 50-day average and sells the **whole** position below it,
+  including coins bought by hand. Below the average it never buys. The size depends on what a bad week has cost.
+- `price_history` returns `columns` and `rows` instead of candle objects, which takes about half the space.
+- `signal_track_record` scores the trend after a week and asks for 1,000 results instead of 100. Old results appear as
+  `checklist-v1`, marked as retired.
+- `set_trading_halt` now also stops `auto_paper_trade` from selling. Selling by hand and stops keep working.
 - The `cryptointel` command has subcommands: `doctor`, `check`, `schedule` and `notify-test`. Without one it is the server.
 
 ### Added
 - `import_trades`, `my_trades_report` and `forget_my_trades`: review your real trades from a CSV, without connecting an account.
-- `position_size_calculator`.
-- `protect_paper_position`: stop-loss, take-profit and trailing stops, replayed after a break.
+- `position_size_calculator`, which keeps to the paper account's limits.
+- `protect_paper_position`: stop-loss, take-profit and trailing stops, replayed after a break. They end with the position, and
+  the order that closes it says so.
 - `auto_trade_log`: every automated decision and its reason.
 - Alerts through ntfy and Telegram, and a scheduled check for when your AI app is closed.
-- Backtests of up to 20,000 candles, a `trend` strategy, and a comparison with random timing.
+- Backtests of up to 20,000 candles, a `trend` strategy, and `beats_random_timing_pct`.
 - `portfolio_risk_report` for your own coins.
 - An MCP Registry entry, an experimental one-click bundle, and a privacy page.
+
+### Fixed
+- Several paper orders at the same moment could be refused with "a holding has no live price".
+- An anomaly alert could miss an anomaly in the instant it was created.
 
 ## [2.1.0] - 2026-12-24
 

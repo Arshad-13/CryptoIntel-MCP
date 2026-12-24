@@ -306,17 +306,19 @@ async def test_every_alert_condition_fires(center, monkeypatch):
         ("funding_pct", 0.1),
     ):
         await center.create("BTC", condition, threshold)
-    await center.create("BTC", "anomaly")
+    rule = await center.create("BTC", "anomaly")
     assert len(await center.check()) == 4  # nothing unusual on the stream yet
-    center.streams.get(BTC).anomalies.append(Anomaly(kind="spread_shock", time=utcnow(), message="wide", ratio=9))
+    center.streams.get(BTC).anomalies.append(
+        Anomaly(kind="spread_shock", time=rule.created_at, message="wide", ratio=9)
+    )
     assert await center.check() == ["BTC/USDT: wide"] and center.rules() == []
 
 
 async def test_track_record_with_a_long_history(tmp_path):
     broker, _ = make(tmp_path)
     analyst = Analyst(AnalystMarket(), FakeReference(), broker.ledger.storage)
-    rows = [((utcnow() - timedelta(days=9, hours=i)).isoformat(), "BTC/USDT", "checklist-v1",
-             "buy" if i % 2 else "sell", 0.5, 100.0, 14_400, 1.0 if i < 90 else -1.0) for i in range(120)]  # fmt: skip
+    rows = [((utcnow() - timedelta(days=9, hours=i)).isoformat(), "BTC/USDT", "trend-50d",
+             "up" if i % 2 else "down", 0.0, 100.0, 604_800, 1.0 if i < 90 else -1.0) for i in range(120)]  # fmt: skip
     broker.ledger.storage.db.executemany(
         "INSERT INTO signals (time, pair, source, direction, strength, price, horizon_seconds, return_pct) VALUES (?,?,?,?,?,?,?,?)",
         rows,

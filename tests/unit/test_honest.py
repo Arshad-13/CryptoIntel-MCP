@@ -23,7 +23,7 @@ def test_trend_state_distance_and_age():
     flat = [100.0] * 60
     up = trend(daily([*flat, 110, 111, 112]))
     assert (up.state, up.days_in_state) == ("above", 3)
-    assert up.average_50d == pytest.approx((47 * 100 + 333) / 50)
+    assert up.sma_50d == pytest.approx((47 * 100 + 333) / 50)
     down = trend(daily([*flat, 110, 90]))
     assert (down.state, down.days_in_state) == ("below", 1) and down.distance_pct < 0
     assert trend(daily([100.0] * 49)).state == "unknown"

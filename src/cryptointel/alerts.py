@@ -141,8 +141,8 @@ class AlertCenter:
         pair, limit = Pair(base, quote), rule.threshold or 0
         if rule.condition == "anomaly":
             stream = await self.streams.start(pair)  # also restores the stream after a restart
-            since = rule.last_fired_at or rule.created_at
-            fresh = [a for a in stream.anomalies if a.time > since]
+            last = rule.last_fired_at
+            fresh = [a for a in stream.anomalies if (a.time > last if last else a.time >= rule.created_at)]
             return f"{rule.pair}: {fresh[-1].message}" if fresh else None
         if rule.condition == "funding_pct":
             rate = (await self.reference.derivatives(pair)).funding_rate_pct

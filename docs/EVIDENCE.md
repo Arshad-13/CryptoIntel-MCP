@@ -8,6 +8,17 @@ prices only; nothing here is a forecast or financial advice.
 Versions 2.0 and 2.1 added trend, momentum, RSI, funding, Fear & Greed and the order book into "buy", "sell" or "hold".
 Tested hour by hour on ten large coins from January 2020 to November 2026: 156,986 buy or sell views.
 
+Each factor scored from -1 to +1. `strength` was their weighted average; +0.35 or more meant buy, and -0.35 or less sell.
+
+| Factor | Weight | Score |
+|---|---|---|
+| Trend | 35% | (EMA 20 - EMA 50) / ATR |
+| Momentum | 25% | 4 x MACD histogram / ATR |
+| RSI stretch | 15% | (50 - RSI) / 20, only below 30 or above 70 |
+| Funding | 10% | -average rate / 0.05%, only beyond 0.02% |
+| Fear & Greed | 10% | (50 - index) / 50, only below 25 or above 75 |
+| Order book | 5% | Weighted balance of the five best levels |
+
 | Held for | Average gain per view (100 bps = 1%) | 95% interval |
 |---|---|---|
 | 4 hours (the main test) | +5.0 bps | +1.4 to +8.7 |

@@ -21,6 +21,7 @@ Outcome = Literal["traded", "no_trade", "rejected", "proposed"]
 
 class AutoTradeReport(BaseModel):
     mode: Literal["paper"] = "paper"
+    disclaimer: str = "Practice with paper money, following one fixed rule. Not financial advice."
     outcome: Outcome
     explanation: str
     proposed_usd: float | None
@@ -60,7 +61,11 @@ class Autopilot:
             )  # fmt: skip
             return AutoTradeReport(outcome=outcome, explanation=explanation, proposed_usd=usd, order=order, view=view)
 
-        held = self.broker.ledger.account().positions.get(pair.base)
+        account = self.broker.ledger.account()
+        held = account.positions.get(pair.base)
+        if execute and account.halted:
+            return result("rejected", "Trading is halted, so nothing is traded automatically. You can still sell yourself, and stops "
+                                      "still work. Resume with set_trading_halt.")  # fmt: skip
         if view.trend.state == "unknown" or view.losses is None:
             return result("no_trade", "There is too little daily history to judge the trend and the risk.")
         if view.trend.state == "below":

@@ -1,6 +1,7 @@
 """How much to buy so that being wrong costs a chosen amount, fees included."""
 
 import math
+from dataclasses import dataclass
 
 from pydantic import BaseModel, Field
 
@@ -20,10 +21,26 @@ class PositionSize(BaseModel):
     breakeven_price: float = Field(description="Selling here returns exactly what was spent, fees included")
     bad_week_loss_usd: float | None = Field(description="Loss of this position in a 1-in-20 bad week")
     notes: list[str]
+    disclaimer: str = "Arithmetic, not advice. It does not say whether this trade is a good idea."
+
+
+@dataclass(frozen=True)
+class Cap:
+    """The largest buy the account's own rules allow."""
+
+    usd: float
+    reason: str
 
 
 def position_size(
-    pair: str, entry: float, stop: float, account: float, risk_pct: float, fee_bps: float, losses: LossProfile | None
+    pair: str,
+    entry: float,
+    stop: float,
+    account: float,
+    risk_pct: float,
+    fee_bps: float,
+    losses: LossProfile | None,
+    cap: Cap | None = None,
 ) -> PositionSize:
     if not all(math.isfinite(v) and v > 0 for v in (entry, stop, account, risk_pct)):
         raise InvalidInput("Prices, account size and risk must be positive numbers.")
@@ -40,6 +57,13 @@ def position_size(
         notes.append(
             "The stop is so close that the full risk would need borrowed money. The size is capped at the account."
         )
+    if cap and quantity * entry > cap.usd:
+        # A little below the limit, because a real order also moves up the order book
+        quantity = cap.usd * 0.995 / entry
+        notes.append(f"Reduced to what the paper account allows: at most ${cap.usd:,.2f} now, {cap.reason}. Being stopped out would "
+                     f"then cost {quantity * per_unit / account:.2%} of the account instead of {risk_pct:g}%.")  # fmt: skip
+        if cap.usd <= 0:
+            raise InvalidInput(f"The paper account allows no further buying of {pair}, {cap.reason}.")
     value, distance = quantity * entry, (1 - stop / entry) * 100
     notes.append("A stop is not a guarantee: in a fast fall or a gap it fills at a worse price.")
     if losses and distance < losses.typical_day_pct:

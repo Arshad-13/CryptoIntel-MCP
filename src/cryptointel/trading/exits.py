@@ -29,11 +29,21 @@ class Protection(BaseModel):
     take_profit_price: float | None
     trail_pct: float | None
     trailing_stop_price: float | None = Field(description="Where the trailing stop is now")
+    effective_stop_price: float | None = Field(
+        description="The stop that counts: the higher of stop_price and trailing_stop_price"
+    )
     checked_until: datetime
     note: str = (
-        "Covers the whole position, also if you buy more. Checked only while the server or the scheduled check runs; missed "
+        "Whichever is reached first, effective_stop_price or take_profit_price, sells the whole position, also if you buy more. If one "
+        "candle touches both, the stop counts. Closing the position removes these. Checked only while the server or the scheduled check runs; missed "
         "time is replayed afterwards at the prices of that moment."
     )
+
+
+def stops(fixed: float | None, trail_pct: float | None, high: float) -> tuple[float | None, float | None]:
+    """The trailing stop, and the one that counts: the higher of the two, because the price reaches it first."""
+    trailing = high * (1 - trail_pct / 100) if trail_pct else None
+    return trailing, max((s for s in (fixed, trailing) if s is not None), default=None)
 
 
 def trigger(candle: Candle, stop: float | None, target: float | None) -> tuple[float, str] | None:
@@ -80,14 +90,14 @@ class ExitKeeper:
         return self.active()[pair.base]
 
     def active(self) -> dict[str, Protection]:
-        return {
-            r["asset"]: Protection(
+        found = {}
+        for r in self.db.execute("SELECT * FROM exits ORDER BY asset"):
+            trailing, stop = stops(r["stop"], r["trail_pct"], r["high"])
+            found[r["asset"]] = Protection(
                 asset=r["asset"], stop_price=r["stop"], take_profit_price=r["target"], trail_pct=r["trail_pct"],
-                trailing_stop_price=r["high"] * (1 - r["trail_pct"] / 100) if r["trail_pct"] else None,
-                checked_until=r["checked_at"],
-            )
-            for r in self.db.execute("SELECT * FROM exits ORDER BY asset")
-        }  # fmt: skip
+                trailing_stop_price=trailing, effective_stop_price=stop, checked_until=r["checked_at"],
+            )  # fmt: skip
+        return found
 
     async def check(self) -> list[str]:
         """Look at every candle since the last check. Returns a message for each position that was closed."""
@@ -114,8 +124,7 @@ class ExitKeeper:
             # A candle that began before the exits existed may hold prices from before them
             if candle.open_time + step <= checked or candle.open_time < created:
                 continue
-            trailing = high * (1 - row["trail_pct"] / 100) if row["trail_pct"] else None
-            stop = max((s for s in (row["stop"], trailing) if s is not None), default=None)
+            trailing, stop = stops(row["stop"], row["trail_pct"], high)
             if hit := trigger(candle, stop, row["target"]):
                 price, reason = hit
                 if reason == "stop":

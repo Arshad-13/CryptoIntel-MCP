@@ -275,17 +275,24 @@ def create_server(app: App) -> MCPServer:
         entry_price: Annotated[float | None, Field(description="Leave out to use the current ask")] = None,
         fee_bps: Annotated[float | None, Field(ge=0, le=1000, description="Per side; 10 = 0.1%")] = None,
     ) -> PositionSize:
-        """How much to buy so that being stopped out costs a chosen share of the account, fees included."""
+        """
+        How much to buy so that being stopped out costs a chosen share of the account, fees included.
+
+        For the paper account, the size also respects its limits per asset and per order.
+        """
         pair = pair_of(symbol)
         ticker, daily = await asyncio.gather(app.market.ticker(pair), app.market.candles(pair, "1d", HISTORY))
-        if account_usd is None and (account_usd := (await app.broker.portfolio()).equity_usd) is None:
-            raise ProviderError("The paper account cannot be valued right now. Give account_usd instead.")
+        cap = None
+        if account_usd is None:
+            cap, account_usd = await app.broker.buying_room(pair.base), (await app.broker.portfolio()).equity_usd
+            if account_usd is None:
+                raise ProviderError("The paper account cannot be valued right now. Give account_usd instead.")
         try:
             losses = loss_profile(daily)
         except ProviderError:
             losses = None
         return position_size(str(pair), entry_price or ticker.ask, stop_price, account_usd, risk_pct,
-                             app.settings.fee_bps if fee_bps is None else fee_bps, losses)  # fmt: skip
+                             app.settings.fee_bps if fee_bps is None else fee_bps, losses, cap)  # fmt: skip
 
     @tool(READ)
     async def scan_market(
@@ -342,7 +349,10 @@ def create_server(app: App) -> MCPServer:
 
     @tool(READ)
     async def signal_track_record() -> list[TrackRecord]:
-        """How past analyze_market trend views turned out a week later, against a baseline."""
+        """
+        How past analyze_market trend views turned out a week later, against a baseline. checklist-v1 is the retired buy/sell
+        checklist of older versions.
+        """
         return await app.analyst.track_record()
 
     # --- Live streams ---
@@ -451,7 +461,9 @@ def create_server(app: App) -> MCPServer:
     ) -> AutoTradeReport:
         """
         Apply the slow trend rule to one asset: hold above the 50-day average, cash below it. Proposes or places the paper
-        trade, sized by what a bad week has cost. Every decision is kept in auto_trade_log.
+        trade, sized by what a bad week has cost. Below the average it sells the whole position, including coins bought by
+        hand. This is the only rule on offer, because it is the only one that passed a test. Every decision is kept in
+        auto_trade_log.
         """
         return await app.autopilot.run(symbol, max_equity_fraction, execute)
 
@@ -474,6 +486,7 @@ def create_server(app: App) -> MCPServer:
         """
         Set a stop-loss, take-profit or trailing stop on a paper position. Replaces earlier ones; no values removes them.
 
+        With both a fixed and a trailing stop, the higher one counts. Whichever of stop and take-profit comes first sells everything.
         Checked every 30 seconds on one-minute candles while this server runs. Time missed while it was off is replayed at the
         prices of that moment.
         """
@@ -508,9 +521,9 @@ def create_server(app: App) -> MCPServer:
 
     @tool(WRITE)
     async def set_trading_halt(halted: bool) -> Done:
-        """Stop or resume all paper buying. Selling stays possible."""
+        """Kill switch: stop all paper buying and all automated trades, or resume. Selling by hand and stops keep working."""
         app.ledger.set_halted(halted)
-        return Done(message="Buying is halted." if halted else "Buying is allowed again.")
+        return Done(message="Buying and automated trades are halted." if halted else "Buying is allowed again.")
 
     @tool(DESTRUCTIVE)
     async def reset_paper_account(confirm: bool, starting_cash: float | None = None) -> Done:

@@ -65,6 +65,7 @@ All tools and their arguments: [docs/API.md](https://github.com/Arshad-13/Crypto
 - Imported trades stay on your computer, but what the assistant reads from them goes to your AI provider:
   [PRIVACY.md](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/PRIVACY.md).
 - Live streams use Binance only, which is unavailable in some countries. The other tools then use Kraken or Coinbase.
+- The paper account is long only: no short positions, leverage or futures.
 - Paper fills cannot model your own effect on the market or a queue of resting limit orders.
 - A DeepLOB neural network is included but off by default. [docs/MODEL.md](https://github.com/Arshad-13/CryptoIntel-MCP/blob/main/docs/MODEL.md) explains why, with measurements.
 

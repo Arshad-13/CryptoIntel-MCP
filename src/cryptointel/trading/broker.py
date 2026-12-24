@@ -13,6 +13,7 @@ from ..providers.exchanges import MarketData
 from ..symbols import Pair, parse_pair
 from .ledger import ZERO, Account, Ledger, to_quantity
 from .risk import RiskState, buy_violations
+from .sizing import Cap
 
 Side = Literal["buy", "sell"]
 DOLLAR_QUOTES = ("USDT", "USDC", "USD")
@@ -101,6 +102,8 @@ class Broker:
         # Price the rest of the account first, so the book used for the fill is as fresh as possible
         marks = await self._marks(exclude=pair.base) if side == "buy" else {}
         book = await self.market.book(pair, BOOK_DEPTH)
+        if side == "buy":
+            marks = await self._marks(pair.base, marks)  # another order may have opened a holding meanwhile
         if book.age_seconds > self.settings.max_quote_age_seconds:
             raise OrderRejected(f"The order book for {pair} is {book.age_seconds:.0f}s old.")
         try:
@@ -129,7 +132,7 @@ class Broker:
         if side == "buy" and (equity := self._equity(self.ledger.account(), marks)) is not None:
             day_start = self.ledger.mark_equity(equity)
         with self.ledger.storage.transaction():
-            pnl = None
+            pnl, had_exits = None, self._has_exits(pair.base)
             if side == "buy":
                 account = self.ledger.account()
                 held = account.positions.get(pair.base)
@@ -151,6 +154,9 @@ class Broker:
             )  # fmt: skip
             cash = self.ledger.account().cash
         notes = list(book.notes)
+        if had_exits and not self._has_exits(pair.base):
+            notes.append(f"The position is closed, so its stop and take-profit were removed too. A new {pair.base} position starts "
+                         "without any.")  # fmt: skip
         if status == "partially_filled":
             why = "the limit price" if limit is not None else f"the visible depth on {book.venue}"
             notes.append(f"Only {filled} of {requested} {pair.base} filled because of {why}. The rest was cancelled.")
@@ -160,6 +166,20 @@ class Broker:
             value_usd=float(value), fee_usd=float(fee), slippage_bps=round(slippage, 2),
             realized_pnl_usd=None if pnl is None else float(pnl), cash_after_usd=float(cash), notes=notes,
         )  # fmt: skip
+
+    async def buying_room(self, asset: str) -> Cap:
+        """The most that can be bought of an asset now, and which rule sets it."""
+        report = await self.portfolio()
+        if report.equity_usd is None:
+            raise ProviderError("The paper account cannot be valued because a holding has no live price.")
+        held = next((h.value_usd or 0 for h in report.holdings if h.asset == asset), 0)
+        share = self.settings.max_asset_fraction
+        return min(
+            Cap(max(report.equity_usd * share - held, 0), f"because one asset may be worth {share:.0%} of equity"),
+            Cap(self.settings.max_order_usd, "because of the limit per order"),
+            Cap(report.cash_usd / (1 + self.settings.fee_bps / 10_000), "because that is the free cash"),
+            key=lambda cap: cap.usd,
+        )
 
     async def portfolio(self) -> PortfolioReport:
         marks = await self._marks()
@@ -187,9 +207,13 @@ class Broker:
             fees_paid_usd=float(account.fees), trading_halted=account.halted, holdings=holdings,
         )  # fmt: skip
 
-    async def _marks(self, exclude: str | None = None) -> dict[str, Decimal | None]:
+    def _has_exits(self, asset: str) -> bool:
+        return self.ledger.storage.db.execute("SELECT 1 FROM exits WHERE asset = ?", (asset,)).fetchone() is not None
+
+    async def _marks(
+        self, exclude: str | None = None, known: dict[str, Decimal | None] | None = None
+    ) -> dict[str, Decimal | None]:
         """Live prices for current holdings; None where no venue could give one."""
-        assets = [a for a in self.ledger.account().positions if a != exclude]
 
         async def mark(asset: str) -> Decimal | None:
             try:
@@ -198,7 +222,13 @@ class Broker:
                 return None
             return Decimal(str(ticker.last))
 
-        return dict(zip(assets, await asyncio.gather(*map(mark, assets)), strict=True))
+        marks = dict(known or {})
+        for _ in range(5):  # holdings can change while prices are being fetched
+            missing = [a for a in self.ledger.account().positions if a != exclude and a not in marks]
+            if not missing:
+                break
+            marks.update(zip(missing, await asyncio.gather(*map(mark, missing)), strict=True))
+        return marks
 
     @staticmethod
     def _equity(account: Account, marks: dict[str, Decimal | None]) -> Decimal | None:

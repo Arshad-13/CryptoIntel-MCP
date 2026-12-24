@@ -114,7 +114,7 @@ Read-only.
 
 ## position_size_calculator
 
-How much to buy so that being stopped out costs a chosen share of the account, fees included.
+How much to buy so that being stopped out costs a chosen share of the account, fees included. For the paper account, the size also respects its limits per asset and per order.
 
 Read-only.
 
@@ -155,7 +155,7 @@ Read-only.
 
 ## signal_track_record
 
-How past analyze_market trend views turned out a week later, against a baseline.
+How past analyze_market trend views turned out a week later, against a baseline. checklist-v1 is the retired buy/sell checklist of older versions.
 
 Read-only.
 
@@ -258,7 +258,7 @@ Changes state.
 
 ## auto_paper_trade
 
-Apply the slow trend rule to one asset: hold above the 50-day average, cash below it. Proposes or places the paper trade, sized by what a bad week has cost. Every decision is kept in auto_trade_log.
+Apply the slow trend rule to one asset: hold above the 50-day average, cash below it. Proposes or places the paper trade, sized by what a bad week has cost. Below the average it sells the whole position, including coins bought by hand. This is the only rule on offer, because it is the only one that passed a test. Every decision is kept in auto_trade_log.
 
 Changes state.
 
@@ -280,7 +280,7 @@ Read-only.
 
 ## protect_paper_position
 
-Set a stop-loss, take-profit or trailing stop on a paper position. Replaces earlier ones; no values removes them. Checked every 30 seconds on one-minute candles while this server runs. Time missed while it was off is replayed at the prices of that moment.
+Set a stop-loss, take-profit or trailing stop on a paper position. Replaces earlier ones; no values removes them. With both a fixed and a trailing stop, the higher one counts. Whichever of stop and take-profit comes first sells everything. Checked every 30 seconds on one-minute candles while this server runs. Time missed while it was off is replayed at the prices of that moment.
 
 Changes state.
 
@@ -319,7 +319,7 @@ Read-only.
 
 ## set_trading_halt
 
-Stop or resume all paper buying. Selling stays possible.
+Kill switch: stop all paper buying and all automated trades, or resume. Selling by hand and stops keep working.
 
 Changes state.
 
