@@ -1,8 +1,10 @@
 import asyncio
 import json
 import os
+import re
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -11,7 +13,7 @@ from mcp import Client, StdioServerParameters
 from cryptointel.analytics.portfolio import summarize
 from cryptointel.app import App
 from cryptointel.config import Settings
-from cryptointel.server import create_server
+from cryptointel.server import INSTRUCTIONS, create_server
 
 
 @pytest.fixture
@@ -51,6 +53,29 @@ async def test_prompts_only_name_real_tools(connect):
             text = (await client.get_prompt(prompt.name)).messages[0].content.text
             mentioned = {w.strip(".,") for w in text.split() if "_" in w}
             assert mentioned - {"out_of_sample", "buy_and_hold", "beats_random_timing_pct"} <= names
+
+
+async def test_instructions_and_descriptions_only_name_real_things(connect):
+    """Claude follows these texts, so a tool or field that does not exist sends it the wrong way."""
+
+    def fields(schema):
+        if isinstance(schema, dict):
+            return set(schema.get("properties", {})).union(*map(fields, schema.values()))
+        return set().union(*map(fields, schema)) if isinstance(schema, list) else set()
+
+    async with connect() as client:
+        tools = (await client.list_tools()).tools
+        known = {t.name for t in tools}.union(*(fields(t.input_schema) | fields(t.output_schema) for t in tools))
+        for name, text in [("instructions", INSTRUCTIONS), *((t.name, t.description) for t in tools)]:
+            assert set(re.findall(r"\b[a-z0-9]+(?:_[a-z0-9]+)+\b", text)) <= known, name
+
+
+async def test_tool_choice_questions_cover_every_tool(connect):
+    """scripts/evaluate_tool_choice.py asks Claude these; a renamed or new tool needs its question updated."""
+    cases = json.loads((Path(__file__).parents[2] / "scripts" / "tool_choice.json").read_text("utf-8"))
+    async with connect() as client:
+        names = {t.name for t in (await client.list_tools()).tools}
+    assert {tool for case in cases for tool in case["accept"] if tool} == names
 
 
 async def test_market_tools_on_recorded_data(connect):

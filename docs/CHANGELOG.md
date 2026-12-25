@@ -2,6 +2,17 @@
 
 All notable changes to the Market Intelligence MCP Server project.
 
+## [Unreleased]
+
+### Fixed
+- The server instructions told the assistant to use `position_size`, which does not exist. They now name
+  `position_size_calculator`, and a test checks every tool and field named in the instructions and descriptions.
+- `portfolio_risk_report` says which questions it answers, so "which position is riskiest?" reaches it and not only
+  `portfolio_report`.
+
+### Added
+- `scripts/evaluate_tool_choice.py` asks Claude 41 realistic questions and checks which tool it reaches for.
+
 ## [3.0.0] - 2026-12-25
 
 ### Removed

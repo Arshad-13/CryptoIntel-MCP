@@ -39,4 +39,6 @@ dashboard.py         read-only Streamlit page on the same database
 - **A strategy:** add a function and its parameter grid to `STRATEGIES` in `analytics/backtest.py`. The look-ahead and
   random-walk tests pick it up automatically.
 - **A schema change:** append to `MIGRATIONS` in `storage.py`. Never edit an existing entry.
-- **A tool:** add it to `server.py`, then run `uv run python scripts/generate_api_docs.py`.
+- **A tool:** add it to `server.py`, then run `uv run python scripts/generate_api_docs.py`. Say in the description which
+  questions it answers, add one to `scripts/tool_choice.json`, and run `scripts/evaluate_tool_choice.py` to see whether
+  Claude picks it. That script uses your own Claude allowance, so CI does not run it.

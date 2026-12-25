@@ -299,7 +299,7 @@ Read-only.
 
 ## portfolio_risk_report
 
-Volatility, value at risk, drawdown and correlations of an account, from real daily returns.
+Which holdings carry the most risk, whether they move together, and what a bad day could cost. Gives each holding's share.
 
 Read-only.
 
